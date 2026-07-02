@@ -1,47 +1,102 @@
 ---
-title: "Quickstart"
-description: "Begin with a guide on the fastest path to a successful outcome"
+title: "Get Started with Rubeus on Windows"
+sidebarTitle: "Quickstart"
+description: "Download or compile Rubeus, then run your first Kerberos TGT request and ticket dump against an Active Directory domain in under 5 minutes."
 ---
 
-Describe how someone begins using your product. What is the first thing they need to do? Are there any prerequisites?
-
-A quickstart should take someone from zero to using your product. They'll get a quick win and a sense of what they can accomplish.
+Rubeus is a Windows command-line executable that communicates directly with Active Directory domain controllers over Kerberos port 88. This guide walks you through obtaining the binary, verifying it works, requesting your first TGT, and inspecting the tickets cached in your current logon session — all in a few minutes.
 
 ## Prerequisites
 
-Before you begin, you must have:
+Before you begin, confirm you have the following:
 
-- Requirement one (for example, Node.js 18+, a free account, an API key)
-- Requirement two (for example, a compatible device, a compatible browser, a compatible operating system)
+- A **Windows machine joined to an Active Directory domain** (or network access to a domain controller)
+- **.NET Framework 3.5 or 4.0** installed (present by default on most domain-joined Windows machines)
+- A valid **domain user account** and its password (or NTLM/AES hash)
+- `Rubeus.exe` obtained by compiling from source (see [Building from Source](/building)) or from a trusted release
 
-## Get started
+<Note>
+  No elevated privileges are needed to request a TGT for your own account or to apply it to your current logon session. Operations such as dumping tickets for all users or applying tickets to another logon session do require elevation.
+</Note>
+
+## Steps
 
 <Steps>
-  <Step title="Install">
-    Describe how to install your product or sign up.
 
-    ```bash
-    npm install your-package
-    ```
-  </Step>
-  <Step title="Configure">
-    Describe any setup or configuration needed before first use.
+### Display help
 
-    ```bash
-    your-cli init
-    ```
-  </Step>
-  <Step title="Run it">
-    Show the first thing a user does to see it working.
+Run `Rubeus.exe` with no arguments to verify the binary works and display the full usage reference:
 
-    ```bash
-    your-cli start
-    ```
-  </Step>
+```cmd
+Rubeus.exe
+```
+
+A successful run prints the Rubeus banner and the complete command list. If you see an error about a missing .NET runtime, install .NET Framework 4.0 from Windows Update or your enterprise software catalog.
+
+### Request a TGT with a password
+
+Use `asktgt` to request a Ticket Granting Ticket from the KDC and inject it directly into your current logon session with `/ptt`:
+
+```cmd
+Rubeus.exe asktgt /user:jdoe /password:Password123 /domain:CORP.LOCAL /ptt
+```
+
+On success, Rubeus prints a base64-encoded `.kirbi` blob and confirms `[+] Ticket successfully imported!`. The TGT is now active in your logon session and will be used automatically for subsequent Kerberos authentications.
+
+You can also authenticate using an NTLM (RC4) hash instead of a password:
+
+```cmd
+Rubeus.exe asktgt /user:jdoe /rc4:NTLMHASHHERE /domain:CORP.LOCAL /ptt
+```
+
+Or with an AES-256 key for a lower-noise exchange:
+
+```cmd
+Rubeus.exe asktgt /user:jdoe /aes256:AES256HASHHERE /domain:CORP.LOCAL /ptt
+```
+
+### List current tickets
+
+Use `triage` to display a summary table of all Kerberos tickets cached in your current logon session:
+
+```cmd
+Rubeus.exe triage
+```
+
+If you are running as an elevated process, `triage` lists tickets across **all** logon sessions on the host. The output shows the ticket owner, service name, encryption type, and expiry time at a glance.
+
+### Dump ticket data
+
+Use `dump` to extract the full base64-encoded `.kirbi` blobs for all tickets in the current logon session:
+
+```cmd
+Rubeus.exe dump
+```
+
+When elevated, `dump` extracts tickets for every user on the system. The base64 output can be decoded back to a `.kirbi` file with:
+
+```powershell
+[IO.File]::WriteAllBytes("ticket.kirbi", [Convert]::FromBase64String("aa..."))
+```
+
+You can then use that `.kirbi` with `Rubeus.exe ptt /ticket:ticket.kirbi` to import it on another system.
+
 </Steps>
 
-<Tip>
-  Give people a way to get help. This could be a link to a support page, a chat with a customer support agent, or a forum for your product.
+## Global Flags
 
-  Example: Need help? Reach out to us at [support@yourcompany.com](mailto:support@yourcompany.com).
+These flags apply to nearly every Rubeus command and are worth knowing before exploring further:
+
+| Flag | Description |
+|---|---|
+| `/nowrap` | Prevents base64 ticket blobs from being line-wrapped. Use this when piping output or saving blobs to pass between tools. |
+| `/debug` | Outputs ASN.1 structure debugging information. Useful when diagnosing unexpected KDC responses. |
+| `/consoleoutfile:C:\path\out.txt` | Redirects all console output (stdout and stderr) to the specified file. |
+
+<Note>
+  The `/nowrap` flag is especially important when copying a base64 ticket blob from the console to pass as a `/ticket:` argument to another command. Without it, the wrapped newlines will cause the base64 decode to fail.
+</Note>
+
+<Tip>
+  Use `/consoleoutfile:C:\Temp\rubeus.log` when running Rubeus through an implant or remote shell that does not preserve console formatting. All output — including error messages — is written to the file, making it easy to review results asynchronously.
 </Tip>

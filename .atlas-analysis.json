@@ -1,0 +1,111 @@
+{
+  "projectType": "cli-tool",
+  "projectName": "Rubeus",
+  "projectDescription": "A C# toolset for raw Kerberos interaction and abuse on Windows Active Directory environments, supporting ticket requests, forgery, roasting, delegation attacks, and harvesting.",
+  "theme": "aspen",
+  "primaryColor": "#7c7c7c",
+  "lightColor": "#0a0a0a",
+  "darkColor": "#c7c7c7",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "building"
+            ]
+          },
+          {
+            "group": "Ticket Operations",
+            "pages": [
+              "commands/asktgt",
+              "commands/asktgs",
+              "commands/renew",
+              "commands/brute"
+            ]
+          },
+          {
+            "group": "Ticket Forgery",
+            "pages": [
+              "commands/golden",
+              "commands/silver",
+              "commands/diamond"
+            ]
+          },
+          {
+            "group": "Ticket Management & Extraction",
+            "pages": [
+              "commands/ptt",
+              "commands/purge",
+              "commands/describe",
+              "commands/triage",
+              "commands/klist",
+              "commands/dump",
+              "commands/tgtdeleg",
+              "commands/monitor",
+              "commands/harvest"
+            ]
+          },
+          {
+            "group": "Roasting",
+            "pages": [
+              "commands/kerberoast",
+              "commands/asreproast"
+            ]
+          },
+          {
+            "group": "Delegation Abuse",
+            "pages": [
+              "commands/s4u"
+            ]
+          },
+          {
+            "group": "Utilities",
+            "pages": [
+              "commands/hash",
+              "commands/createnetonly",
+              "commands/changepw",
+              "commands/tgssub",
+              "commands/currentluid",
+              "commands/logonsession",
+              "commands/preauthscan",
+              "commands/asrep2kirbi",
+              "commands/kirbi"
+            ]
+          },
+          {
+            "group": "Reference",
+            "pages": [
+              "opsec",
+              "global-flags"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "TGT and service ticket requests using passwords, hashes, or certificates (PKINIT)",
+    "Golden, silver, and diamond ticket forgery with full PAC encoding",
+    "Kerberoasting and AS-REP roasting with Hashcat/John output formats",
+    "S4U (Service-for-User) constrained and resource-based delegation abuse",
+    "Ticket harvesting, monitoring, dumping, and pass-the-ticket injection",
+    "Kerberos password brute-forcing and spray attacks",
+    "KDC proxy support for all request types",
+    "PowerShell and PSRemoting execution support"
+  ],
+  "publicApiSurface": [
+    "asktgt", "asktgs", "renew", "brute", "preauthscan",
+    "s4u",
+    "golden", "silver", "diamond",
+    "ptt", "purge", "describe",
+    "triage", "klist", "dump", "tgtdeleg", "monitor", "harvest",
+    "kerberoast", "asreproast",
+    "createnetonly", "changepw", "hash", "tgssub", "currentluid",
+    "logonsession", "asrep2kirbi", "kirbi"
+  ]
+}

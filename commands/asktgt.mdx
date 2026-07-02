@@ -1,0 +1,147 @@
+---
+title: "asktgt: Request Kerberos TGTs from Active Directory"
+sidebarTitle: "asktgt"
+description: "Use asktgt to request Ticket Granting Tickets via password, hash, or certificate. Supports /ptt injection, /createnetonly, PKINIT, and KDC proxy."
+---
+
+The `asktgt` command sends an AS-REQ to the domain controller and retrieves a Ticket Granting Ticket (TGT) for the specified user. You can authenticate with a plaintext password, an NTLM/AES hash, or a PKCS12 certificate (PKINIT). The resulting TGT can be written to a `.kirbi` file, passed directly into the current logon session with `/ptt`, or injected into a newly created sacrificial process spawned with `/createnetonly`.
+
+## Flag Reference
+
+<ParamField path="/user" type="string" required>
+  The username to request a TGT for. Accepts `USER` or `DOMAIN\USER` format. If a domain is embedded in the value, it overrides any `/domain` argument.
+</ParamField>
+
+<ParamField path="/password" type="string">
+  Plaintext password for the target user. When supplied, hash derivation is deferred until after any pre-auth exchange so that the KDC-supplied salt can be used.
+</ParamField>
+
+<ParamField path="/enctype" type="DES | RC4 | AES128 | AES256">
+  Encryption type to request in the AS-REQ. Defaults to `RC4` when no `/enctype` flag and no hash flag is given. Also accepts `NTLM` as an alias for `RC4`, and `AES` as an alias for `AES256`.
+</ParamField>
+
+<ParamField path="/des" type="string">
+  DES hash (`des_cbc_md5`) to use for authentication. Sets `/enctype` to `DES` automatically.
+</ParamField>
+
+<ParamField path="/rc4" type="string">
+  RC4/NTLM hash to use for authentication. Sets `/enctype` to `RC4` automatically.
+</ParamField>
+
+<ParamField path="/aes128" type="string">
+  AES-128 hash to use for authentication. Sets `/enctype` to `AES128` automatically.
+</ParamField>
+
+<ParamField path="/aes256" type="string">
+  AES-256 hash to use for authentication. Sets `/enctype` to `AES256` automatically.
+</ParamField>
+
+<ParamField path="/certificate" type="string">
+  Path to a PKCS12/PFX certificate file, or a certificate thumbprint (or subject string) to locate a certificate in the current user's key store. Used for PKINIT-based TGT requests. Combine with `/password` to supply the PFX store password.
+</ParamField>
+
+<ParamField path="/domain" type="string">
+  The fully-qualified domain name to authenticate against. If omitted, Rubeus resolves the current machine's joined domain automatically.
+</ParamField>
+
+<ParamField path="/dc" type="string">
+  Hostname or IP address of a specific domain controller to send the AS-REQ to. Useful when the default DC is unreachable or you need to target a specific site.
+</ParamField>
+
+<ParamField path="/outfile" type="string">
+  Path to write the retrieved TGT as a `.kirbi` file. If omitted, the ticket is printed as a base64 blob to stdout.
+</ParamField>
+
+<ParamField path="/ptt" type="boolean">
+  Pass the ticket directly into the current logon session using `LsaCallAuthenticationPackage`. No file is written. Requires the process to be running as the user whose session will receive the ticket, or with elevated privileges for a specific `/luid`.
+</ParamField>
+
+<ParamField path="/luid" type="string">
+  Target a specific Logon Session (LUID) when injecting tickets with `/ptt` or when working with `/createnetonly`. Requires high integrity. Example: `/luid:0x4b3c2`.
+</ParamField>
+
+<ParamField path="/nowrap" type="boolean">
+  Suppress line-wrapping of the base64 ticket blob in console output. Useful when piping output to another tool or when copying the ticket programmatically.
+</ParamField>
+
+<ParamField path="/opsec" type="boolean">
+  Request the TGT in a manner that avoids RC4 downgrade indicators by requiring AES256 encryption. Rubeus will refuse to proceed unless `/enctype:AES256` (or an `/aes256` hash) is also supplied, unless `/force` is added to override.
+</ParamField>
+
+<ParamField path="/nopac" type="boolean">
+  Include a `PA-PAC-REQUEST` pre-authentication element set to `FALSE`, asking the KDC to omit the PAC from the issued TGT. Useful for testing PAC-less Kerberos flows.
+</ParamField>
+
+<ParamField path="/oldsam" type="string">
+  Supply a legacy `sAMAccountName` value for password-based requests when the account's current name differs from the name used to derive the key. Passed through to the `TGTWithPassword` call.
+</ParamField>
+
+<ParamField path="/nopreauth" type="boolean">
+  Send an AS-REQ without pre-authentication data. The KDC will respond with a `KRB_ERROR` or an unencrypted `AS-REP` for accounts that do not require pre-auth (AS-REP Roasting targets). No hash or password is required when this flag is set.
+</ParamField>
+
+<ParamField path="/changepw" type="boolean">
+  Request a TGT with the `change-password` service flag set (for the `kadmin/changepw` service). Used in Kerberos-based password reset flows (AoratoPw / `changepw` command).
+</ParamField>
+
+<ParamField path="/getcredentials" type="boolean">
+  When using PKINIT (`/certificate`), attempt to retrieve the NT hash and AES keys from the `PKINIT AS-REP` using the `PA-PK-AS-REP` shadow credential response. Only meaningful against DCs that support this extension.
+</ParamField>
+
+<ParamField path="/servicekey" type="string">
+  A service key hash (the krbtgt long-term key) used to decrypt and display the `EncTicketPart` of the returned TGT inline. Useful for verifying ticket contents without a separate `describe` call.
+</ParamField>
+
+<ParamField path="/show" type="boolean">
+  When combined with `/createnetonly`, makes the spawned sacrificial process visible (window shown) rather than hidden. Has no effect without `/createnetonly`.
+</ParamField>
+
+<ParamField path="/createnetonly" type="string">
+  Path to an executable to spawn as a new `LOGON32_LOGON_NETWORK_ONLY` process. The TGT is injected into the new process's logon session rather than the current one. Requires high integrity. Example: `/createnetonly:C:\Windows\System32\cmd.exe`.
+</ParamField>
+
+<ParamField path="/proxyurl" type="string">
+  URL of a KDC proxy (MS-KKDCP) to relay the AS-REQ through instead of contacting the DC directly over port 88. Example: `/proxyurl:https://proxy.corp.local/kdcproxy`.
+</ParamField>
+
+<ParamField path="/suppenctype" type="DES | RC4 | AES128 | AES256">
+  Supplemental encryption type to advertise in the AS-REQ `etype` list, in addition to the primary encryption type selected by `/enctype` or a hash flag. Defaults to the same value as the primary encryption type when not specified.
+</ParamField>
+
+<ParamField path="/principaltype" type="string">
+  Name type for the client principal in the AS-REQ. Valid values are `principal` (default), `enterprise`, `x500`, `srv_xhost`, `srv_host`, and `srv_inst`. Use `enterprise` for UPN-style names (`user@domain.com`).
+</ParamField>
+
+<ParamField path="/service" type="string">
+  Request a service ticket directly via an AS-REQ (rather than a TGT) by specifying a target SPN. This produces an AS-REQ-based service ticket rather than going through the normal TGT → TGS flow.
+</ParamField>
+
+## Usage Examples
+
+<CodeGroup>
+
+```powershell Request TGT with password and inject into session
+Rubeus.exe asktgt /user:jdoe /password:Passw0rd! /domain:corp.local /ptt
+```
+
+```powershell Request TGT with AES256 hash
+Rubeus.exe asktgt /user:jdoe /aes256:a561a175bc1d6d2ababd21e8b4de62f9b6b9a2ed2e3a49b0e3d7e4f5c6d1e2b3 /domain:corp.local /outfile:jdoe.kirbi /nowrap
+```
+
+```powershell Request TGT with PKCS12 certificate (PKINIT)
+Rubeus.exe asktgt /user:jdoe /certificate:C:\temp\jdoe.pfx /password:CertPass1 /domain:corp.local /ptt /getcredentials
+```
+
+```powershell Request TGT without pre-authentication (AS-REP Roasting)
+Rubeus.exe asktgt /user:nopreauthuser /domain:corp.local /nopreauth /outfile:nopreauthuser.kirbi /nowrap
+```
+
+```powershell Spawn a sacrificial process and inject TGT into it
+Rubeus.exe asktgt /user:jdoe /aes256:a561a175bc1d6d2ababd21e8b4de62f9b6b9a2ed2e3a49b0e3d7e4f5c6d1e2b3 /domain:corp.local /createnetonly:C:\Windows\System32\cmd.exe /show /opsec
+```
+
+</CodeGroup>
+
+<Note>
+When `/opsec` is set, Rubeus enforces AES256 encryption and refuses to send an RC4-based AS-REQ unless `/force` is also supplied. This avoids the RC4 downgrade indicator that many EDR and SIEM products flag as a Kerberoasting or pass-the-hash precursor. Always pair `/opsec` with `/aes256:HASH` or `/enctype:AES256`.
+</Note>

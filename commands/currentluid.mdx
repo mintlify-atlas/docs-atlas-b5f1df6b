@@ -1,0 +1,31 @@
+---
+title: "currentluid: Display Current Logon Session LUID"
+sidebarTitle: "currentluid"
+description: "Display the LUID (Locally Unique Identifier) of the current logon session. Use with other Rubeus commands that accept /luid to target a specific session."
+---
+
+The `currentluid` command reads the LUID of the logon session that owns the calling process token. A LUID (Locally Unique Identifier) is a 64-bit value the Windows LSA assigns to every logon session at creation time; it uniquely identifies a session for the lifetime of the system boot. Knowing your current LUID is useful when you want to pass it to another Rubeus command's `/luid` parameter to explicitly target your own session, or when you need to record it before spawning a new session with `createnetonly`.
+
+## Usage
+
+The command takes no flags.
+
+```cmd
+Rubeus.exe currentluid
+```
+
+Example output:
+
+```
+[*] Action: Display current LUID
+
+[*] Current LogonID (LUID) : 0x4571a2 (4550050)
+```
+
+<Note>
+  The LUID is printed in both hexadecimal (`0x4571a2`) and decimal (`4550050`) form. Either representation is accepted by Rubeus commands that take a `/luid` parameter, such as `ptt`, `purge`, `dump`, `triage`, `klist`, and `tgssub`.
+</Note>
+
+<Tip>
+  LUIDs are volatile — they reset on every reboot and change each time a user logs on. Always query `currentluid` fresh rather than reusing a value recorded in a previous session.
+</Tip>

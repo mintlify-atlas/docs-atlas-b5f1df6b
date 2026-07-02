@@ -1,0 +1,63 @@
+---
+title: "asrep2kirbi: Convert AS-REP to Kirbi Ticket Format"
+sidebarTitle: "asrep2kirbi"
+description: "Convert a raw AS-REP message and encryption key into a usable .kirbi ticket file for pass-the-ticket or further analysis."
+---
+
+The `asrep2kirbi` command transforms a raw Kerberos AS-REP message — captured from the wire or obtained via offline tooling — into a `.kirbi` (KRB_CRED) file that Rubeus and Mimikatz can consume. This is useful when you have an AS-REP blob from a network capture or a custom AS-REQ implementation and need to convert it into the standard credential format before injecting it with `ptt` or passing it to other commands. You must supply the client long-term key that was used to encrypt the AS-REP so that Rubeus can decrypt the session key and populate the KRB_CRED structure correctly. The default assumed encryption type is `AES256`; use `/enctype` to override this.
+
+## Flags
+
+<ParamField path="/asrep" type="string" required>
+  A base64-encoded AS-REP message or path to a file containing the raw AS-REP bytes.
+</ParamField>
+
+<ParamField path="/key" type="string">
+  The base64-encoded client long-term key used to decrypt the AS-REP. Mutually exclusive with `/keyhex`; one of the two is required.
+</ParamField>
+
+<ParamField path="/keyhex" type="string">
+  The client long-term key as a hex string (e.g. `aabbccddeeff...`). Mutually exclusive with `/key`; one of the two is required.
+</ParamField>
+
+<ParamField path="/enctype" type="string">
+  Encryption type of the key supplied. Accepted values: `DES`, `RC4` (or `NTLM`), `AES128`, `AES256` (or `AES`). Defaults to `AES256` when omitted.
+</ParamField>
+
+<ParamField path="/ptt" type="flag">
+  Inject the resulting ticket into the current logon session immediately after conversion.
+</ParamField>
+
+<ParamField path="/luid" type="string">
+  Target a specific logon session by LUID when injecting with `/ptt`. Requires elevated privileges.
+</ParamField>
+
+<ParamField path="/outfile" type="string">
+  Write the resulting `.kirbi` to the specified file path instead of printing it as base64 to the console.
+</ParamField>
+
+<ParamField path="/nowrap" type="flag">
+  Print the base64 ticket output on a single line without line-wrapping.
+</ParamField>
+
+## Examples
+
+### Convert an AS-REP with a base64-encoded AES256 key
+
+Supply the raw AS-REP and the matching AES256 key. The output `.kirbi` is printed as base64 and can be saved or passed directly to `ptt`.
+
+```cmd
+Rubeus.exe asrep2kirbi /asrep:C:\captures\asrep.bin /key:dGhpcyBpcyBhIHNhbXBsZSBrZXkgZm9yIGRlbW8= /enctype:AES256
+```
+
+### Convert an AS-REP and inject immediately
+
+Parse the AS-REP and pass-the-ticket in one step by appending `/ptt`.
+
+```cmd
+Rubeus.exe asrep2kirbi /asrep:C:\captures\asrep.bin /keyhex:aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899 /enctype:AES256 /ptt
+```
+
+<Note>
+  The `/key` value must be the actual Kerberos long-term key (derived from the account password), not the raw password itself. Use `Rubeus.exe hash /password:X /user:USER /domain:DOMAIN` to derive the correct key from a known password before passing it here.
+</Note>

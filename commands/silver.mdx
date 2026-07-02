@@ -1,0 +1,227 @@
+---
+title: "silver: Forge Kerberos Silver Tickets for Services"
+sidebarTitle: "silver"
+description: "Forge Kerberos silver tickets (service tickets) signed with the service account key. Supports LDAP auto-fill, S4U delegation info, PAC customization, and KDC checksums."
+---
+
+A silver ticket is a forged Kerberos service ticket (TGS) encrypted and signed with the target service account's own secret key. Unlike a golden ticket, which requires the KRBTGT key and a round-trip through the KDC, a silver ticket is constructed entirely offline — no domain controller contact is required at forge time. The ticket grants the bearer access to the specific service identified by the SPN. Because it is never issued by the KDC, the KDC's `KDCChecksum` field cannot be verified by default; the `/krbkey` flag remedies this by computing the checksum with the KRBTGT key.
+
+## Differences from Golden Tickets
+
+| Aspect | Golden Ticket | Silver Ticket |
+|---|---|---|
+| Signing key | KRBTGT (`krbtgt/domain`) | Service account key |
+| Scope | Any service in the domain | Single service SPN only |
+| DC contact required to forge | No | No |
+| KDC validates checksum | Yes (KDCChecksum uses KRBTGT) | Only if `/krbkey` is supplied |
+| Detection surface | High (KRBTGT key compromise) | Lower (individual service key) |
+
+## Flag Reference
+
+### Cryptographic Key (required — pick one)
+
+<ParamField path="/des" type="HASH">
+  DES (`des_cbc_md5`) key for the service account.
+</ParamField>
+
+<ParamField path="/rc4" type="HASH">
+  RC4/NTLM key for the service account.
+</ParamField>
+
+<ParamField path="/aes128" type="HASH">
+  AES-128 key for the service account.
+</ParamField>
+
+<ParamField path="/aes256" type="HASH">
+  AES-256 key for the service account.
+</ParamField>
+
+### Identity (required)
+
+<ParamField path="/user" type="USERNAME">
+  Username to embed in the ticket PAC. Accepts `DOMAIN\user` format; the domain component also sets `/domain`.
+</ParamField>
+
+<ParamField path="/service" type="SPN">
+  Target SPN in `svc/host.domain.com` or `host@domain.com` format. **Required.** Both `/s4uproxytarget` and `/s4utransitedservices` must be supplied together if either is used.
+</ParamField>
+
+### LDAP Auto-fill
+
+<ParamField path="/ldap" type="flag">
+  Query Active Directory over LDAPS (falling back to LDAP) to automatically populate all PAC fields for the specified user, including real group memberships, SID, display name, and password policy timestamps.
+</ParamField>
+
+### Domain and DC
+
+<ParamField path="/domain" type="DOMAIN">
+  Fully-qualified domain name. Required in explicit mode; optional override in LDAP mode.
+</ParamField>
+
+<ParamField path="/sid" type="DOMAIN_SID">
+  Domain SID. Required in explicit mode (without `/ldap`).
+</ParamField>
+
+<ParamField path="/dc" type="DOMAIN_CONTROLLER">
+  Hostname or IP of the domain controller to use for LDAP queries.
+</ParamField>
+
+<ParamField path="/netbios" type="NETBIOS_DOMAIN">
+  NetBIOS domain name stored in the PAC `LogonDomainName` field.
+</ParamField>
+
+### KDC Checksum
+
+<ParamField path="/krbkey" type="HASH">
+  KRBTGT key used to compute the `KDCChecksum` and `TicketChecksum` in the PAC. When omitted, the service key is used for both checksums and the ticket will fail strict KDC checksum validation.
+</ParamField>
+
+<ParamField path="/krbenctype" type="DES|RC4|AES128|AES256">
+  Encryption type for the KDC checksum. Requires `/krbkey`. Defaults to AES256.
+</ParamField>
+
+### Client Name and Realm Override
+
+<ParamField path="/cname" type="CLIENTNAME">
+  Override the client name (`cname`) in the ticket. Defaults to the value of `/user`.
+</ParamField>
+
+<ParamField path="/crealm" type="CLIENTDOMAIN">
+  Override the client realm (`crealm`) in the ticket. Defaults to `/domain`.
+</ParamField>
+
+### S4U Delegation Info
+
+<ParamField path="/s4uproxytarget" type="SPN">
+  Target SPN for S4U delegation. Adds an `S4UDelegationInfo` PAC buffer that mimics a constrained delegation ticket. Must be supplied together with `/s4utransitedservices`.
+</ParamField>
+
+<ParamField path="/s4utransitedservices" type="SPN1,SPN2">
+  Comma-separated list of transited services for the `S4UDelegationInfo` PAC section. Must be supplied together with `/s4uproxytarget`.
+</ParamField>
+
+### PAC Options
+
+<ParamField path="/nofullpacsig" type="flag">
+  Exclude the `FullPacChecksum` buffer from the forged ticket. Necessary when targeting services on Windows versions that have not yet enforced the full PAC signature requirement (pre-KB5020805 behaviour).
+</ParamField>
+
+<ParamField path="/extendedupndns" type="flag">
+  Include the extended UPN and DNS info (SAM name and SID) in the `UpnDns` PAC buffer.
+</ParamField>
+
+<ParamField path="/authdata" type="flag">
+  Append `ADRestrictionEntry` and `ADKerbLocal` authorization-data sections to the ticket, matching the structure of tickets issued by a real KDC with compound identity.
+</ParamField>
+
+### PAC Identity Fields
+
+<ParamField path="/id" type="USER_ID">
+  User RID in the PAC. Defaults to `500`.
+</ParamField>
+
+<ParamField path="/pgid" type="PRIMARY_GID">
+  Primary group RID. Defaults to `513` (Domain Users).
+</ParamField>
+
+<ParamField path="/groups" type="GROUP_IDS">
+  Comma-separated group RIDs embedded in the PAC.
+</ParamField>
+
+<ParamField path="/sids" type="EXTRA_SIDS">
+  Comma-separated extra SIDs added to the `ExtraSids` PAC field.
+</ParamField>
+
+<ParamField path="/resourcegroupsid" type="SID">
+  SID of the resource domain for resource group membership. Must be paired with `/resourcegroups`.
+</ParamField>
+
+<ParamField path="/resourcegroups" type="GROUP_IDS">
+  Comma-separated resource group RIDs within the domain identified by `/resourcegroupsid`.
+</ParamField>
+
+<ParamField path="/uac" type="UAC_FLAGS">
+  Comma-separated `PacUserAccountControl` flags. Defaults to `NORMAL_ACCOUNT`.
+</ParamField>
+
+<ParamField path="/flags" type="TICKET_FLAGS">
+  Comma-separated Kerberos ticket flags. Defaults to `forwardable,renewable,pre_authent`.
+</ParamField>
+
+<ParamField path="/displayname" type="PAC_FULL_NAME">
+  Full display name in the PAC `FullName` field.
+</ParamField>
+
+<ParamField path="/badpwdcount" type="INTEGER">
+  Bad-password count in the PAC.
+</ParamField>
+
+### Timestamps
+
+<ParamField path="/starttime" type="TIMESTAMP">
+  Ticket start time as a local-time string. Defaults to current UTC time.
+</ParamField>
+
+<ParamField path="/endtime" type="RELATIVE">
+  Ticket end time as a duration relative to start time (e.g. `10h`, `7d`).
+</ParamField>
+
+<ParamField path="/renewtill" type="RELATIVE">
+  Renew-till time as a duration relative to start time.
+</ParamField>
+
+<ParamField path="/authtime" type="TIMESTAMP">
+  Authentication time embedded in the ticket.
+</ParamField>
+
+<ParamField path="/rangeend" type="RELATIVE">
+  Generate a series of tickets from `/starttime` up to this end point.
+</ParamField>
+
+<ParamField path="/rangeinterval" type="RELATIVE_INTERVAL">
+  Interval between tickets when using `/rangeend`. Defaults to `1d`.
+</ParamField>
+
+### Output and Injection
+
+<ParamField path="/printcmd" type="flag">
+  Print a Rubeus command line that reproduces the forged ticket from explicit values, avoiding future LDAP contact.
+</ParamField>
+
+<ParamField path="/outfile" type="FILENAME">
+  Write the resulting `.kirbi` to this file (suffixed with timestamp and user/service names).
+</ParamField>
+
+<ParamField path="/ptt" type="flag">
+  Inject the forged ticket directly into the current logon session via LSASS (pass-the-ticket).
+</ParamField>
+
+## Usage Examples
+
+<CodeGroup>
+
+```cmd Forge silver ticket via LDAP auto-fill
+Rubeus.exe silver /aes256:3B8A2F1C7D9E4B0A6C5D8F2E1A3B7C9D0E4F6A8B2C1D3E5F7A9B0C2D4E6F8A0B /user:jdoe /service:cifs/fileserver.corp.example.com /ldap /ptt
+```
+
+```cmd Forge with KRBTGT key for KDC checksum bypass
+Rubeus.exe silver /aes256:3B8A2F1C7D9E4B0A6C5D8F2E1A3B7C9D0E4F6A8B2C1D3E5F7A9B0C2D4E6F8A0B /user:jdoe /service:cifs/fileserver.corp.example.com /ldap /krbkey:9E1A3A96E2E1B53A31393AE3F45A5B5F7AC01A5D4B93E9A8F3B2C6D8E7F0A2B4 /krbenctype:aes256 /ptt
+```
+
+```cmd Forge with custom cname and crealm (cross-realm)
+Rubeus.exe silver /aes256:3B8A2F1C7D9E4B0A6C5D8F2E1A3B7C9D0E4F6A8B2C1D3E5F7A9B0C2D4E6F8A0B /user:jdoe /service:http/webapp.corp.example.com /ldap /cname:svc-impersonated /crealm:sub.example.com /printcmd
+```
+
+```cmd Forge with S4U delegation info
+Rubeus.exe silver /aes256:3B8A2F1C7D9E4B0A6C5D8F2E1A3B7C9D0E4F6A8B2C1D3E5F7A9B0C2D4E6F8A0B /user:jdoe /service:http/webapp.corp.example.com /ldap /s4uproxytarget:cifs/fileserver.corp.example.com /s4utransitedservices:http/webapp.corp.example.com /ptt
+```
+
+```cmd Forge explicitly without LDAP
+Rubeus.exe silver /rc4:A87F3B2C1D9E0F4A6B8C5D7E2F1A3B5C /user:jdoe /service:cifs/fileserver.corp.example.com /domain:corp.example.com /sid:S-1-5-21-1234567890-987654321-1122334455 /id:1105 /groups:512,513 /outfile:silver.kirbi
+```
+
+</CodeGroup>
+
+<Note>
+The `/nofullpacsig` flag is required when targeting Windows hosts that have not yet applied the enforcement phase of the PAC signature hardening update (KB5020805). From the November 2023 enforcement deadline onward, domain controllers reject service tickets whose `FullPacChecksum` is missing or invalid, so omitting `/nofullpacsig` on patched environments will cause the ticket to be rejected. Use `/krbkey` to supply the KRBTGT key and generate a correctly signed `FullPacChecksum` when targeting fully patched environments.
+</Note>

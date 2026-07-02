@@ -1,0 +1,126 @@
+---
+title: "Building Rubeus from Source with Visual Studio"
+sidebarTitle: "Building"
+description: "Compile Rubeus as a standalone executable or as a .NET library for PowerShell integration. Covers Visual Studio setup, target framework options, and PSRemoting usage."
+---
+
+Rubeus does not ship pre-compiled binaries. The project is intentionally distributed as source only — brittle AV signatures based on static binaries are counterproductive, and operators benefit from building the tool themselves so they can apply any necessary modifications before deployment. This page covers everything you need to go from a fresh clone to a working `Rubeus.exe` or `Rubeus.dll`.
+
+<Warning>
+  Many antivirus and EDR products flag the Rubeus binary based on static signatures or heuristics. Consider obfuscating the source before compilation, or loading the assembly in-memory rather than writing it to disk, for operational deployments.
+</Warning>
+
+## Requirements
+
+- **Visual Studio 2015 or later** with the **.NET desktop development** workload installed
+- **.NET Framework SDK** for your target version (3.5 or 4.0) — both are available as optional components in the Visual Studio installer
+
+## Build Steps
+
+<Steps>
+
+### Open the solution
+
+Clone or download the Rubeus repository, then open `Rubeus.sln` in Visual Studio:
+
+```
+File → Open → Project/Solution → Rubeus.sln
+```
+
+Visual Studio will load the `Rubeus` project, which targets **.NET 4.0** by default (set in `Rubeus/Rubeus.csproj` as `<TargetFrameworkVersion>v4.0</TargetFrameworkVersion>`).
+
+### Build the solution
+
+Trigger a full build with **Build → Build Solution** or the keyboard shortcut:
+
+```
+Ctrl+Shift+B
+```
+
+Visual Studio compiles all source files and links the output executable. Watch the **Output** pane for any errors.
+
+### Locate the output binary
+
+After a successful build the compiled executable is written to:
+
+- **Debug build:** `Rubeus\bin\Debug\Rubeus.exe`
+- **Release build:** `Rubeus\bin\Release\Rubeus.exe`
+
+Switch between configurations using the **Solution Configurations** dropdown in the toolbar (Debug / Release). Release builds enable compiler optimisations and strip debug symbols.
+
+</Steps>
+
+## Targeting Other .NET Versions
+
+The default target framework is **.NET 4.0**. To target **.NET 3.5** instead, edit `Rubeus/Rubeus.csproj` and change the `TargetFrameworkVersion` element:
+
+```xml
+<!-- Default -->
+<TargetFrameworkVersion>v4.0</TargetFrameworkVersion>
+
+<!-- Change to target .NET 3.5 -->
+<TargetFrameworkVersion>v3.5</TargetFrameworkVersion>
+```
+
+Save the file, reload the project in Visual Studio if prompted, then rebuild. .NET 3.5 is useful when deploying to older domain-joined hosts that have not been updated to 4.0.
+
+<Note>
+  The `/debug` flag at runtime outputs detailed ASN.1 structure information for every Kerberos message Rubeus constructs or parses. This is invaluable when troubleshooting unexpected KDC error codes or ticket decode failures — enable it by appending `/debug` to any command.
+</Note>
+
+## Building as a Library
+
+Rubeus can be compiled as a **.NET class library** (`.dll`) instead of a console executable. The library exposes the `Rubeus.Program.MainString(string command)` static method, which accepts a full Rubeus command string and returns all output as a string. This is the recommended approach for PowerShell and PSRemoting integration.
+
+### Change the output type
+
+In Visual Studio, right-click the **Rubeus** project in Solution Explorer and select **Properties**. Under the **Application** tab, change **Output type** from `Console Application` to `Class Library`, then rebuild.
+
+Alternatively, edit `Rubeus.csproj` directly:
+
+```xml
+<!-- Change this -->
+<OutputType>Exe</OutputType>
+
+<!-- To this -->
+<OutputType>Library</OutputType>
+```
+
+The build output will now be `Rubeus.dll` instead of `Rubeus.exe`.
+
+### Call MainString from PowerShell
+
+Load the compiled assembly and invoke `MainString` to capture Rubeus output as a string:
+
+```powershell
+$RubeusAssembly = [System.Reflection.Assembly]::LoadFile("C:\\Tools\\Rubeus.dll")
+$output = [Rubeus.Program]::MainString("triage")
+Write-Output $output
+```
+
+You can pass any valid Rubeus command string, including flags:
+
+```powershell
+$output = [Rubeus.Program]::MainString("dump /nowrap")
+Write-Output $output
+```
+
+```powershell
+$output = [Rubeus.Program]::MainString("kerberoast /nowrap")
+Write-Output $output
+```
+
+### Running over PSRemoting
+
+The library approach works over PowerShell remoting. Copy `Rubeus.dll` to the remote host (or load it from a UNC path if the context permits), then invoke it within a remote session:
+
+```powershell
+$session = New-PSSession -ComputerName TARGET.CORP.LOCAL
+
+Invoke-Command -Session $session -ScriptBlock {
+    $asm = [System.Reflection.Assembly]::LoadFile("C:\\Tools\\Rubeus.dll")
+    [Rubeus.Program]::MainString("triage")
+}
+```
+
+Because `MainString` returns a plain string, the output serialises cleanly over the PSRemoting channel with no special handling required.

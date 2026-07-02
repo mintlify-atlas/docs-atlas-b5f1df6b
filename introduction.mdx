@@ -1,0 +1,80 @@
+---
+title: "Rubeus: C# Kerberos Toolkit for Active Directory"
+sidebarTitle: "Introduction"
+description: "Rubeus is a C# toolset for raw Kerberos interaction and abuse in Windows AD environments, covering ticket requests, forgery, roasting, harvesting, and delegation abuse."
+---
+
+Rubeus is a C# toolset for raw Kerberos interaction and abuses in Windows Active Directory environments. It operates directly at the protocol level, building and parsing raw AS-REQ, TGS-REQ, and related Kerberos message structures without relying on high-level Windows APIs where possible. This gives operators fine-grained control over Kerberos authentication flows — from requesting and renewing tickets to forging golden and silver tickets, performing Kerberoasting, and abusing delegation configurations.
+
+<Note>
+  Some Rubeus operations (such as dumping tickets for all users, applying tickets to arbitrary logon sessions, or monitoring new TGTs) require elevated privileges on the target host. Operations against the current user's own logon session — like requesting a TGT with `asktgt` — do not require elevation.
+</Note>
+
+## Background
+
+Rubeus is **heavily** adapted from [Benjamin Delpy](https://twitter.com/gentilkiwi)'s [Kekeo](https://github.com/gentilkiwi/kekeo/) project (CC BY-NC-SA 4.0) and [Vincent LE TOUX](https://twitter.com/mysmartlogon)'s [MakeMeEnterpriseAdmin](https://github.com/vletoux/MakeMeEnterpriseAdmin) project (GPL v3.0). Full credit goes to Benjamin and Vincent for working out the hard components of weaponization — without their prior work this project would not exist.
+
+[Charlie Clark](https://twitter.com/exploitph) and [Ceri Coburn](https://twitter.com/_EthicalChaos_) have both made _significant_ contributions as co-developers to the Rubeus codebase. [Elad Shamir](https://twitter.com/elad_shamir) contributed essential work for resource-based constrained delegation. [@harmj0y](https://twitter.com/harmj0y) is the primary author.
+
+Additional credits:
+- **Thomas Pornin** — C# ASN.1 parsing/encoding library [DDer](https://github.com/pornin/DDer) (MIT-like license)
+- **Steve Syfuhs** — PKINIT code adapted from [Bruce / Kerberos.NET](https://github.com/dotnet/Kerberos.NET)
+- **James Forshaw (@tiraniddo)** — NDR encoding/decoding for Kerberos PAC via [NtApiDotNet](https://github.com/googleprojectzero/sandbox-attacksurface-analysis-tools)
+- **@machosec** — `KerberosRequestorSecurityToken.GetRequest` method for Kerberoasting
+
+## Project Details
+
+| Property | Value |
+|---|---|
+| Current Version | v2.3.3 |
+| Project Type | Windows CLI executable (`Rubeus.exe`) |
+| Target Framework | .NET 3.5 or .NET 4.0 |
+| License | BSD 3-Clause |
+| Library Mode | `Rubeus.Program.MainString(string command)` |
+
+Rubeus ships as a standalone Windows executable. It can also be compiled as a .NET class library, which exposes the `MainString(string command)` static method on `Rubeus.Program`. This makes it straightforward to invoke Rubeus from PowerShell or over PSRemoting without writing the binary to disk.
+
+## Get Started
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="bolt" href="/quickstart">
+    Download or build Rubeus and run your first TGT request and ticket dump in minutes.
+  </Card>
+  <Card title="Building from Source" icon="hammer" href="/building">
+    Compile Rubeus as an executable or as a .NET library for PowerShell integration.
+  </Card>
+  <Card title="asktgt Command" icon="key" href="/commands/asktgt">
+    Request a Ticket Granting Ticket using a password, hash, or certificate.
+  </Card>
+  <Card title="Opsec Notes" icon="shield" href="/opsec">
+    Understand detection risks and how to operate Rubeus more stealthily.
+  </Card>
+</CardGroup>
+
+## Command Categories
+
+Rubeus organises its functionality into the following feature areas:
+
+<CardGroup cols={2}>
+  <Card title="Ticket Requests & Renewals" icon="ticket">
+    **asktgt**, **asktgs**, **renew**, **brute**, **preauthscan** — Request TGTs and service tickets from a KDC, renew existing tickets, or brute-force credentials via AS-REQ.
+  </Card>
+  <Card title="Constrained Delegation Abuse" icon="share-nodes">
+    **s4u** — Perform S4U2self and S4U2proxy operations to impersonate users against services configured for constrained delegation, including cross-domain scenarios.
+  </Card>
+  <Card title="Ticket Forgery" icon="wand-magic-sparkles">
+    **golden**, **silver**, **diamond** — Forge TGTs and service tickets from KRBTGT or service account keys. Supports LDAP-assisted PAC population and explicit value overrides.
+  </Card>
+  <Card title="Ticket Management" icon="list-check">
+    **ptt**, **purge**, **describe** — Submit tickets into the current logon session, remove them, or parse and display the contents of any `.kirbi` ticket blob.
+  </Card>
+  <Card title="Ticket Extraction & Harvesting" icon="magnifying-glass">
+    **triage**, **klist**, **dump**, **tgtdeleg**, **monitor**, **harvest** — Enumerate and extract Kerberos tickets from the current host, or continuously monitor for new TGTs.
+  </Card>
+  <Card title="Roasting" icon="fire">
+    **kerberoast**, **asreproast** — Request and crack service tickets for accounts with SPNs (Kerberoasting), or retrieve AS-REP blobs for accounts without pre-authentication (AS-REP roasting).
+  </Card>
+  <Card title="Miscellaneous" icon="wrench">
+    **createnetonly**, **changepw**, **hash**, **tgssub**, **currentluid**, **logonsession**, **asrep2kirbi**, **kirbi** — Utility commands for credential operations, hash calculation, ticket modification, and session inspection.
+  </Card>
+</CardGroup>

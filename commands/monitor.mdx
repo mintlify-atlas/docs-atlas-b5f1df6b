@@ -1,0 +1,75 @@
+---
+title: "monitor: Watch for New Kerberos TGTs Continuously"
+sidebarTitle: "monitor"
+description: "Poll the logon session cache every N seconds and display new TGTs as they appear. Useful for capturing tickets from interactive logins and service account renewals."
+---
+
+`monitor` runs a continuous polling loop that calls `LsaEnumerateLogonSessions` every `/interval` seconds and compares the current TGT set against the previous snapshot. Whenever a new TGT appears — because a user logs in, a service account authenticates, or a scheduled task runs — Rubeus immediately prints the base64-encoded ticket to the console. This makes it invaluable on compromised systems where you want to capture credentials as they flow through, without having to repeatedly run `dump` by hand. The loop runs indefinitely until interrupted unless `/runfor` is specified. Requires an elevated process to see sessions belonging to other users.
+
+## Flags
+
+<ParamField path="/interval" type="integer">
+  How often (in seconds) to poll the logon session cache for new TGTs. Defaults to `60` seconds. Aliases: `/monitorinterval` (accepted for compatibility with the `harvest` syntax).
+</ParamField>
+
+<ParamField path="/targetuser" type="string">
+  Only report new TGTs belonging to the specified username. Aliases: `/filteruser` (both are accepted). When omitted, all new TGTs are reported.
+</ParamField>
+
+<ParamField path="/nowrap" type="flag">
+  Print base64 ticket blobs without line wrapping, one blob per line. Makes output easier to process programmatically. No value required.
+</ParamField>
+
+<ParamField path="/registry" type="string">
+  Persist captured TGTs to the registry under `HKLM\SOFTWARE\<SOFTWARENAME>` as each one is seen. Useful for surviving operator disconnects — the tickets can be retrieved later even after the monitoring process exits.
+</ParamField>
+
+<ParamField path="/runfor" type="integer">
+  Stop monitoring after this many seconds. When omitted the loop runs indefinitely until the process is killed.
+</ParamField>
+
+## Examples
+
+### Monitor with the default 60-second interval
+
+Start watching for new TGTs on all sessions (requires elevation):
+
+```cmd
+Rubeus.exe monitor
+```
+
+### Monitor with a 30-second polling interval
+
+Reduce the interval for a more responsive capture window:
+
+```cmd
+Rubeus.exe monitor /interval:30
+```
+
+### Monitor for a specific target user
+
+Only display tickets for a named account — useful when waiting for a specific service account to authenticate:
+
+```cmd
+Rubeus.exe monitor /interval:30 /targetuser:svc_backup
+```
+
+### Run for a limited time and exit
+
+Capture for 10 minutes then stop automatically:
+
+```cmd
+Rubeus.exe monitor /interval:15 /runfor:600
+```
+
+<Note>
+  When `/registry:SOFTWARENAME` is supplied, Rubeus writes each captured TGT blob to `HKLM\SOFTWARE\<SOFTWARENAME>` as it arrives. This key persists across operator sessions and can be read back later with standard registry tools, making it a lightweight persistence mechanism for harvested tickets.
+</Note>
+
+<Warning>
+  `monitor` requires an elevated (high-integrity) process to observe logon sessions belonging to users other than the one running Rubeus. In a non-elevated process only TGTs for the current user will be visible.
+</Warning>
+
+<Tip>
+  If you need automatic ticket renewal in addition to monitoring, use `Rubeus.exe harvest` instead — it combines the polling loop with a periodic renewal operation to keep captured TGTs alive past their initial end time.
+</Tip>

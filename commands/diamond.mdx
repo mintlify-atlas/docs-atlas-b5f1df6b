@@ -1,0 +1,145 @@
+---
+title: "diamond: Forge Diamond Kerberos TGTs via Real Request"
+sidebarTitle: "diamond"
+description: "Forge diamond TGTs by requesting a real TGT and modifying the PAC in-place. More opsec-safe than golden tickets since the forged ticket passes KDC validation."
+---
+
+A diamond ticket starts life as a legitimate TGT obtained from the KDC — using a password, hash, certificate, or the `tgtdeleg` delegation trick — and then has its PAC decrypted and modified in-place before being re-encrypted with the KRBTGT key. Because the KDC issued the underlying ticket, the ticket number (`nonce`), encryption type, and overall structure are genuine. Only the PAC fields (username, user ID, group memberships, extra SIDs) are changed. This makes diamond tickets substantially harder to detect than golden tickets: they carry a real KDC-assigned ticket number and use the domain's actual supported encryption types.
+
+## Base TGT Acquisition Modes
+
+| Mode | Required flags | Description |
+|---|---|---|
+| Password / hash | `/user` + (`/password` or `/des`/`/rc4`/`/aes128`/`/aes256`) | Request a TGT using AS-REQ with the supplied credential |
+| Certificate | `/user` + `/certificate` (+ `/password` for PFX store password) | Request a TGT via PKINIT using a PKCS12 certificate |
+| tgtdeleg | `/tgtdeleg` | Obtain a usable TGT for the current user by abusing Kerberos GSS-API delegation without any credentials |
+
+## Flag Reference
+
+### User Identity
+
+<ParamField path="/user" type="USER">
+  Username for the AS-REQ. Accepts `DOMAIN\user` format; the domain component also sets `/domain`. Required for password, hash, and certificate modes. Not used with `/tgtdeleg`.
+</ParamField>
+
+### Credential (pick one, or use `/certificate` / `/tgtdeleg`)
+
+<ParamField path="/password" type="PASSWORD">
+  Plaintext password. Rubeus derives the correct hash from the password and domain/username salt, including computer account and SAM-spoofing edge cases. Use `/enctype` alongside `/password` to select the desired AS-REQ encryption type.
+</ParamField>
+
+<ParamField path="/des" type="HASH">
+  DES (`des_cbc_md5`) key for the AS-REQ.
+</ParamField>
+
+<ParamField path="/rc4" type="HASH">
+  RC4/NTLM key for the AS-REQ.
+</ParamField>
+
+<ParamField path="/aes128" type="HASH">
+  AES-128 key for the AS-REQ.
+</ParamField>
+
+<ParamField path="/aes256" type="HASH">
+  AES-256 key for the AS-REQ.
+</ParamField>
+
+### Certificate Mode
+
+<ParamField path="/certificate" type="PATH">
+  Path to a PKCS12 (`.pfx`) certificate file used to request the TGT via PKINIT. Supply the certificate store password with `/password` if the PFX is password-protected.
+</ParamField>
+
+### Delegation Mode
+
+<ParamField path="/tgtdeleg" type="flag">
+  Obtain the base TGT using `tgtdeleg` (Kerberos GSS-API fake delegation) without supplying any credentials. The current user's session key is used; no elevated privileges are required to obtain the ticket.
+</ParamField>
+
+### PAC Re-signing
+
+<ParamField path="/krbkey" type="HASH">
+  KRBTGT key used to re-sign the modified PAC's `ServerChecksum` and `KDCChecksum`. **Required** for the modified PAC to be accepted by domain controllers. Without this, the ticket will fail PAC validation.
+</ParamField>
+
+### PAC Modification
+
+<ParamField path="/ticketuser" type="USERNAME">
+  Username to inject into the PAC's `EffectiveName`, `ClientName`, and `UpnDns` fields, replacing the real user. The ticket's `cname` and `enc_part.ticket_info[0].pname` are updated to match.
+</ParamField>
+
+<ParamField path="/ticketuserid" type="USER_ID">
+  RID to write into the PAC `UserId` field. Also updates the `Requestor` and `UpnDns` SID fields when the UPN DNS buffer carries an extended SID.
+</ParamField>
+
+<ParamField path="/groups" type="GROUP_IDS">
+  Comma-separated group RIDs to replace the real group membership list in the PAC. Defaults to `520,512,513,519,518` (Domain Admins, Enterprise Admins, etc.).
+</ParamField>
+
+<ParamField path="/sids" type="EXTRA_SIDS">
+  Comma-separated SIDs added to the `ExtraSids` PAC field for cross-domain access or SID history abuse.
+</ParamField>
+
+### Domain and DC
+
+<ParamField path="/domain" type="DOMAIN">
+  Fully-qualified domain name. Resolved from `/user` if supplied in `DOMAIN\user` format.
+</ParamField>
+
+<ParamField path="/dc" type="DOMAIN_CONTROLLER">
+  Hostname or IP of the domain controller to send the AS-REQ to.
+</ParamField>
+
+### Logon Session Targeting
+
+<ParamField path="/luid" type="LUID">
+  Target a specific logon session LUID when injecting the ticket. Requires high-integrity (elevated) context.
+</ParamField>
+
+<ParamField path="/createnetonly" type="PATH">
+  Create a new hidden process using `CreateProcessWithLogonW` (`LOGON_NETCREDENTIALS_ONLY`) and apply the forged ticket to its new logon session. Requires high integrity. The created process's LUID is used automatically.
+</ParamField>
+
+<ParamField path="/show" type="flag">
+  Make the process created by `/createnetonly` visible rather than hidden.
+</ParamField>
+
+### Output and Injection
+
+<ParamField path="/outfile" type="FILENAME">
+  Write the resulting `.kirbi` to this file (suffixed with timestamp and user/service names).
+</ParamField>
+
+<ParamField path="/ptt" type="flag">
+  Inject the forged ticket into the current (or `/luid`-targeted) logon session via LSASS (pass-the-ticket).
+</ParamField>
+
+<ParamField path="/nowrap" type="flag">
+  Prevent base64 ticket output from being column-wrapped at 80 characters.
+</ParamField>
+
+## Usage Examples
+
+<CodeGroup>
+
+```cmd Forge diamond TGT with plaintext password
+Rubeus.exe diamond /user:jdoe /password:Summer2024! /domain:corp.example.com /krbkey:9E1A3A96E2E1B53A31393AE3F45A5B5F7AC01A5D4B93E9A8F3B2C6D8E7F0A2B4 /ticketuser:Administrator /ticketuserid:500 /groups:520,512,513,519,518 /ptt
+```
+
+```cmd Forge diamond TGT with AES256 hash
+Rubeus.exe diamond /user:jdoe /aes256:3B8A2F1C7D9E4B0A6C5D8F2E1A3B7C9D0E4F6A8B2C1D3E5F7A9B0C2D4E6F8A0B /domain:corp.example.com /dc:dc01.corp.example.com /krbkey:9E1A3A96E2E1B53A31393AE3F45A5B5F7AC01A5D4B93E9A8F3B2C6D8E7F0A2B4 /ticketuser:Administrator /groups:520,512,513,519,518 /outfile:diamond.kirbi
+```
+
+```cmd Forge diamond TGT using a certificate (PKINIT)
+Rubeus.exe diamond /user:jdoe /certificate:C:\Temp\jdoe.pfx /password:PfxPassword1 /domain:corp.example.com /krbkey:9E1A3A96E2E1B53A31393AE3F45A5B5F7AC01A5D4B93E9A8F3B2C6D8E7F0A2B4 /ticketuser:Administrator /ticketuserid:500 /groups:520,512,513,519,518 /ptt
+```
+
+```cmd Forge diamond TGT using tgtdeleg (no credentials required)
+Rubeus.exe diamond /tgtdeleg /krbkey:9E1A3A96E2E1B53A31393AE3F45A5B5F7AC01A5D4B93E9A8F3B2C6D8E7F0A2B4 /ticketuser:Administrator /ticketuserid:500 /groups:520,512,513,519,518 /ptt
+```
+
+</CodeGroup>
+
+<Tip>
+Diamond tickets are strongly preferred over golden tickets in modern Active Directory environments. A golden ticket is built entirely offline and has no corresponding entry in the KDC's ticket database, so its nonce, ticket number, and session key are entirely synthetic — a discrepancy that sophisticated detections can flag. A diamond ticket carries the KDC's real nonce, is associated with a genuine AS-REQ log entry (event 4768), and uses the domain's actual negotiated encryption type. The only modification is the PAC content, which is never logged by Windows. When the KRBTGT key is known, always prefer `diamond` over `golden` for reduced forensic footprint.
+</Tip>

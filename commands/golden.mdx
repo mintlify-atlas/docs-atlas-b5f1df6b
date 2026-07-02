@@ -1,0 +1,189 @@
+---
+title: "golden: Forge Golden Kerberos Tickets with PAC"
+sidebarTitle: "golden"
+description: "Forge Kerberos golden tickets (TGTs) by supplying the KRBTGT hash. Use /ldap to auto-populate PAC fields from Active Directory or set values explicitly."
+---
+
+A golden ticket is a forged Kerberos TGT signed with the KRBTGT account's secret key. Because every domain controller trusts tickets encrypted with the KRBTGT key, a valid golden ticket grants the holder arbitrary access to any service in the domain for the ticket's lifetime — even if the underlying account does not exist. Rubeus's `golden` command builds the full PAC from scratch, either by querying Active Directory over LDAP to pull real user attributes or by accepting each field explicitly on the command line.
+
+## Modes
+
+**LDAP mode** (`/ldap`) connects to the domain controller and populates the PAC with the target user's real `objectSid`, group memberships, password policy fields, display name, logon timestamps, and NetBIOS domain name. This produces a ticket that is virtually indistinguishable from a genuine TGT. Any field retrieved from LDAP can be overridden by passing the corresponding flag alongside `/ldap`.
+
+**Explicit mode** (without `/ldap`) requires at minimum `/domain` and `/sid`. All other PAC fields default to common administrative values (UserId 500, groups 512/513/518/519/520, `NORMAL_ACCOUNT` UAC) and can be overridden individually.
+
+## Flag Reference
+
+### Cryptographic Key (required — pick one)
+
+<ParamField path="/des" type="HASH">
+  DES (`des_cbc_md5`) key for the KRBTGT account.
+</ParamField>
+
+<ParamField path="/rc4" type="HASH">
+  RC4/NTLM key for the KRBTGT account.
+</ParamField>
+
+<ParamField path="/aes128" type="HASH">
+  AES-128 key for the KRBTGT account.
+</ParamField>
+
+<ParamField path="/aes256" type="HASH">
+  AES-256 key for the KRBTGT account. Preferred for operational use.
+</ParamField>
+
+### Identity (required)
+
+<ParamField path="/user" type="USERNAME">
+  Username to embed in the ticket. Accepts `DOMAIN\user` format, in which case the domain component also sets `/domain`.
+</ParamField>
+
+### LDAP Auto-fill
+
+<ParamField path="/ldap" type="flag">
+  Query Active Directory over LDAPS (falling back to LDAP) to automatically populate all PAC fields for the specified user. Requires `/user` and resolves the domain from the current session if `/domain` is not provided.
+</ParamField>
+
+### Domain and DC
+
+<ParamField path="/domain" type="DOMAIN">
+  Fully-qualified domain name (e.g. `corp.example.com`). Required in explicit mode; optional override in LDAP mode.
+</ParamField>
+
+<ParamField path="/sid" type="DOMAIN_SID">
+  Domain SID (e.g. `S-1-5-21-...`). Required in explicit mode. In LDAP mode this is derived from the user's `objectSid`.
+</ParamField>
+
+<ParamField path="/dc" type="DOMAIN_CONTROLLER">
+  Hostname or IP of the domain controller to use for LDAP queries and as the ticket's `LogonServer`.
+</ParamField>
+
+<ParamField path="/netbios" type="NETBIOS_DOMAIN">
+  NetBIOS domain name stored in the PAC `LogonDomainName` field (e.g. `CORP`). Auto-resolved from LDAP when `/ldap` is used.
+</ParamField>
+
+### PAC Identity Fields
+
+<ParamField path="/displayname" type="PAC_FULL_NAME">
+  Full display name written to the `FullName` (PAC `EffectiveName`) field.
+</ParamField>
+
+<ParamField path="/id" type="USER_ID">
+  Relative identifier (RID) of the user. Defaults to `500` (Administrator) in explicit mode.
+</ParamField>
+
+<ParamField path="/pgid" type="PRIMARY_GID">
+  Primary group RID. Defaults to `513` (Domain Users).
+</ParamField>
+
+<ParamField path="/groups" type="GROUP_IDS">
+  Comma-separated list of group RIDs to embed in the PAC (e.g. `520,512,513,519,518`). Defaults to the five standard Domain Admins/Enterprise Admins groups in explicit mode.
+</ParamField>
+
+<ParamField path="/sids" type="EXTRA_SIDS">
+  Comma-separated extra SIDs added to the `ExtraSids` PAC field. Useful for cross-domain SID history attacks or adding universal group memberships.
+</ParamField>
+
+<ParamField path="/resourcegroupsid" type="SID">
+  SID of the resource domain for resource group membership. Must be paired with `/resourcegroups`.
+</ParamField>
+
+<ParamField path="/resourcegroups" type="GROUP_IDS">
+  Comma-separated resource group RIDs within the domain identified by `/resourcegroupsid`.
+</ParamField>
+
+### PAC Behavioural Fields
+
+<ParamField path="/uac" type="UAC_FLAGS">
+  Comma-separated `PacUserAccountControl` flags (e.g. `NORMAL_ACCOUNT,DONT_EXPIRE_PASSWORD`). Defaults to `NORMAL_ACCOUNT`.
+</ParamField>
+
+<ParamField path="/flags" type="TICKET_FLAGS">
+  Comma-separated Kerberos ticket flags. Defaults to `forwardable,renewable,pre_authent,initial`.
+</ParamField>
+
+<ParamField path="/badpwdcount" type="INTEGER">
+  Bad-password count written to the PAC `BadPasswordCount` field.
+</ParamField>
+
+### Timestamps
+
+<ParamField path="/starttime" type="TIMESTAMP">
+  Ticket start time as a local-time string (e.g. `"01/01/2024 08:00:00"`). Defaults to current UTC time.
+</ParamField>
+
+<ParamField path="/endtime" type="RELATIVE">
+  Ticket end time as a duration relative to start time (e.g. `10h`, `7d`).
+</ParamField>
+
+<ParamField path="/renewtill" type="RELATIVE">
+  Renew-till time as a duration relative to start time.
+</ParamField>
+
+<ParamField path="/authtime" type="TIMESTAMP">
+  Authentication time embedded in the ticket. Defaults to the start time.
+</ParamField>
+
+<ParamField path="/rangeend" type="RELATIVE">
+  Generate a series of tickets from `/starttime` up to this end point. Each ticket is spaced by `/rangeinterval`.
+</ParamField>
+
+<ParamField path="/rangeinterval" type="RELATIVE_INTERVAL">
+  Interval between tickets when using `/rangeend`. Defaults to `1d`.
+</ParamField>
+
+### PAC Format
+
+<ParamField path="/oldpac" type="flag">
+  Use the legacy PAC format (without the `Attributes` and `Requestor` sections introduced in newer Windows versions).
+</ParamField>
+
+<ParamField path="/extendedupndns" type="flag">
+  Include the extended UPN and DNS info (SAM name and SID) in the `UpnDns` PAC buffer.
+</ParamField>
+
+### RODC Key List Tickets
+
+<ParamField path="/rodcNumber" type="RODC_NUM">
+  RODC key version number. When set, the ticket's `kvno` is shifted left 16 bits to produce a Key List–style golden ticket suitable for RODC scenarios.
+</ParamField>
+
+### Output and Injection
+
+<ParamField path="/printcmd" type="flag">
+  Print a Rubeus command line that reproduces the forged ticket from explicit values. Especially useful after a `/ldap` run to avoid future LDAP contact.
+</ParamField>
+
+<ParamField path="/outfile" type="FILENAME">
+  Write the resulting `.kirbi` to this file. The actual filename is suffixed with a timestamp and user/service names.
+</ParamField>
+
+<ParamField path="/ptt" type="flag">
+  Inject the forged ticket directly into the current logon session via LSASS (pass-the-ticket).
+</ParamField>
+
+## Usage Examples
+
+<CodeGroup>
+
+```cmd Forge with LDAP auto-fill (AES256)
+Rubeus.exe golden /aes256:9E1A3A96E2E1B53A31393AE3F45A5B5F7AC01A5D4B93E9A8F3B2C6D8E7F0A2B4 /user:jdoe /ldap /ptt
+```
+
+```cmd Forge with explicit SID and domain
+Rubeus.exe golden /aes256:9E1A3A96E2E1B53A31393AE3F45A5B5F7AC01A5D4B93E9A8F3B2C6D8E7F0A2B4 /user:jdoe /domain:corp.example.com /sid:S-1-5-21-1234567890-987654321-1122334455 /groups:520,512,513,519,518 /id:1105 /outfile:golden.kirbi
+```
+
+```cmd Forge RODC golden ticket (Key List attack)
+Rubeus.exe golden /aes256:9E1A3A96E2E1B53A31393AE3F45A5B5F7AC01A5D4B93E9A8F3B2C6D8E7F0A2B4 /user:jdoe /domain:corp.example.com /sid:S-1-5-21-1234567890-987654321-1122334455 /rodcNumber:12345 /ptt
+```
+
+```cmd Forge with extra SIDs for cross-domain access
+Rubeus.exe golden /aes256:9E1A3A96E2E1B53A31393AE3F45A5B5F7AC01A5D4B93E9A8F3B2C6D8E7F0A2B4 /user:jdoe /ldap /sids:S-1-5-21-9876543210-111222333-4455667788-519 /printcmd
+```
+
+</CodeGroup>
+
+<Warning>
+RC4/NTLM golden tickets (`/rc4`) trigger `Audit: Kerberos Authentication Service` event 4769 with encryption type `0x17` (RC4), which is flagged by many SIEMs and EDR solutions as anomalous for modern environments. AES256 tickets (`/aes256`) match the default encryption type of legitimate TGTs and blend in significantly better. Regardless of encryption type, a golden ticket still carries the tell-tale characteristic of having an unusually long lifetime or an authtime in the distant past if `/authtime` is not tuned to match expected ranges.
+</Warning>

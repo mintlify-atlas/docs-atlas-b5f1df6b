@@ -1,0 +1,51 @@
+---
+title: "renew: Renew Kerberos TGTs Automatically"
+sidebarTitle: "renew"
+description: "Renew an existing Kerberos TGT up to its renew-till limit. Use /autorenew to continuously renew in the background until the maximum lifetime is reached."
+---
+
+The `renew` command sends a TGS-REQ with the `renew` flag set, asking the KDC to issue a fresh TGT derived from an existing one. Kerberos tickets carry a `renew-till` timestamp set at issuance; as long as the current time is before that limit, the KDC will extend the ticket's validity window without requiring fresh credentials. This is useful for long-running operations where the initial TGT lifetime (typically 10 hours) is insufficient. Use `/autorenew` to have Rubeus loop in the background and keep the ticket alive until the domain's maximum renewal period is exhausted.
+
+## Flag Reference
+
+<ParamField path="/ticket" type="string" required>
+  The TGT to renew, supplied as a base64-encoded `.kirbi` blob or a file path to a `.kirbi` file. Rubeus auto-detects the format.
+</ParamField>
+
+<ParamField path="/dc" type="string">
+  Hostname or IP address of the domain controller to send the renewal request to. When omitted, Rubeus uses the DC resolved from the ticket's realm or the machine's domain.
+</ParamField>
+
+<ParamField path="/outfile" type="string">
+  Path to write the renewed TGT as a `.kirbi` file. If omitted, the renewed ticket is printed as a base64 blob to stdout.
+</ParamField>
+
+<ParamField path="/ptt" type="boolean">
+  Pass the renewed ticket directly into the current logon session using `LsaCallAuthenticationPackage`. No file is written. Note: `/ptt` is not used in `/autorenew` mode — in that mode Rubeus loops internally and does not inject.
+</ParamField>
+
+<ParamField path="/autorenew" type="boolean">
+  Continuously renew the TGT in a loop, sleeping between renewals, until the ticket's `renew-till` timestamp is reached and the KDC rejects the renewal. Rubeus calculates the sleep interval from the ticket's remaining validity window. When this flag is set, `/outfile` and `/ptt` are ignored.
+</ParamField>
+
+<ParamField path="/nowrap" type="boolean">
+  Suppress line-wrapping of the base64 ticket blob in console output. Useful when copying output programmatically.
+</ParamField>
+
+## Usage Examples
+
+<CodeGroup>
+
+```powershell Renew a TGT once from a kirbi file
+Rubeus.exe renew /ticket:jdoe.kirbi /outfile:jdoe_renewed.kirbi /nowrap
+```
+
+```powershell Renew a TGT and inject the result into the current session
+Rubeus.exe renew /ticket:doIFuj[...]== /ptt
+```
+
+```powershell Auto-renew a TGT until the renew-till limit is reached
+Rubeus.exe renew /ticket:jdoe.kirbi /autorenew
+```
+
+</CodeGroup>

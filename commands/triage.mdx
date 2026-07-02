@@ -1,0 +1,67 @@
+---
+title: "triage: List Active Kerberos Tickets (Summary)"
+sidebarTitle: "triage"
+description: "Display a summary table of all Kerberos tickets in the current or all logon sessions. If elevated, lists tickets for all users on the system."
+---
+
+`triage` enumerates the Kerberos ticket cache and prints a compact, columnar table showing the logon session LUID, username, service, server, and ticket expiry for every ticket visible to the process. It is the quickest way to survey the Kerberos state of a machine: one glance shows which sessions hold TGTs, which have active service tickets, and when each will expire. When run as a standard user it is limited to the current logon session; when run in a high-integrity (elevated) process it iterates every logon session on the system and shows tickets belonging to all users.
+
+## Flags
+
+<ParamField path="/luid" type="string">
+  Restrict output to a single logon session identified by its LUID in hex (e.g. `0x3e4`). Useful when you already know which session you want to inspect and want to avoid the noise of the full list.
+</ParamField>
+
+<ParamField path="/user" type="string">
+  Filter results to tickets belonging to the specified username. Case-insensitive substring match against the session owner field.
+</ParamField>
+
+<ParamField path="/service" type="string">
+  Filter results to tickets whose service name matches the supplied string (e.g. `krbtgt` to see only TGTs). Case-insensitive prefix match against the SPN service class.
+</ParamField>
+
+<ParamField path="/server" type="string">
+  Filter results to tickets whose target server hostname matches the supplied string (e.g. `dc01.corp.local`). Useful for narrowing down which sessions hold tickets for a specific resource.
+</ParamField>
+
+## Examples
+
+### Triage all tickets in the current session
+
+Run without any flags to get a summary table scoped to your own logon session:
+
+```cmd
+Rubeus.exe triage
+```
+
+### Triage tickets for all users (elevated)
+
+When the process is elevated Rubeus automatically iterates every logon session on the host:
+
+```cmd
+Rubeus.exe triage
+```
+
+<Note>
+  The output header changes depending on privilege level: `Triage Kerberos Tickets (Current User)` vs `Triage Kerberos Tickets (All Users)`. No extra flags are needed — elevation alone determines scope.
+</Note>
+
+### Filter by username
+
+Show only tickets owned by a specific account:
+
+```cmd
+Rubeus.exe triage /user:jdoe
+```
+
+### Filter by service type
+
+Quickly identify which sessions hold TGTs:
+
+```cmd
+Rubeus.exe triage /service:krbtgt
+```
+
+<Tip>
+  Use `triage` as a first-pass enumeration tool to identify interesting sessions, then follow up with `dump /luid:X` to extract the raw ticket bytes from the session of interest.
+</Tip>

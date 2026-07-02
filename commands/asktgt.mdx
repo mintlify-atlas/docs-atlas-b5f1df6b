@@ -28,6 +28,10 @@ The `asktgt` command sends an AS-REQ to the domain controller and retrieves a Ti
   RC4/NTLM hash to use for authentication. Sets `/enctype` to `RC4` automatically.
 </ParamField>
 
+<ParamField path="/ntlm" type="string">
+  NTLM hash to use for authentication. Alias for `/rc4` — sets `/enctype` to `RC4` automatically.
+</ParamField>
+
 <ParamField path="/aes128" type="string">
   AES-128 hash to use for authentication. Sets `/enctype` to `AES128` automatically.
 </ParamField>
@@ -66,6 +70,10 @@ The `asktgt` command sends an AS-REQ to the domain controller and retrieves a Ti
 
 <ParamField path="/opsec" type="boolean">
   Request the TGT in a manner that avoids RC4 downgrade indicators by requiring AES256 encryption. Rubeus will refuse to proceed unless `/enctype:AES256` (or an `/aes256` hash) is also supplied, unless `/force` is added to override.
+</ParamField>
+
+<ParamField path="/force" type="boolean">
+  Override the AES256 enforcement that `/opsec` applies. When both `/opsec` and `/force` are set, Rubeus will send the AS-REQ with a non-AES256 encryption type even though opsec mode is active.
 </ParamField>
 
 <ParamField path="/nopac" type="boolean">
@@ -116,27 +124,35 @@ The `asktgt` command sends an AS-REQ to the domain controller and retrieves a Ti
   Request a service ticket directly via an AS-REQ (rather than a TGT) by specifying a target SPN. This produces an AS-REQ-based service ticket rather than going through the normal TGT → TGS flow.
 </ParamField>
 
+<ParamField path="/verifychain" type="boolean">
+  When using PKINIT (`/certificate`), verify the entire certificate chain up to the root CA in addition to the leaf certificate. Alias for `/verifycerts`.
+</ParamField>
+
+<ParamField path="/verifycerts" type="boolean">
+  When using PKINIT (`/certificate`), verify the entire certificate chain up to the root CA. Alias for `/verifychain`.
+</ParamField>
+
 ## Usage Examples
 
 <CodeGroup>
 
-```powershell Request TGT with password and inject into session
+```cmd Request TGT with password and inject into session
 Rubeus.exe asktgt /user:jdoe /password:Passw0rd! /domain:corp.local /ptt
 ```
 
-```powershell Request TGT with AES256 hash
+```cmd Request TGT with AES256 hash
 Rubeus.exe asktgt /user:jdoe /aes256:a561a175bc1d6d2ababd21e8b4de62f9b6b9a2ed2e3a49b0e3d7e4f5c6d1e2b3 /domain:corp.local /outfile:jdoe.kirbi /nowrap
 ```
 
-```powershell Request TGT with PKCS12 certificate (PKINIT)
+```cmd Request TGT with PKCS12 certificate (PKINIT)
 Rubeus.exe asktgt /user:jdoe /certificate:C:\temp\jdoe.pfx /password:CertPass1 /domain:corp.local /ptt /getcredentials
 ```
 
-```powershell Request TGT without pre-authentication (AS-REP Roasting)
+```cmd Request TGT without pre-authentication (AS-REP Roasting)
 Rubeus.exe asktgt /user:nopreauthuser /domain:corp.local /nopreauth /outfile:nopreauthuser.kirbi /nowrap
 ```
 
-```powershell Spawn a sacrificial process and inject TGT into it
+```cmd Spawn a sacrificial process and inject TGT into it
 Rubeus.exe asktgt /user:jdoe /aes256:a561a175bc1d6d2ababd21e8b4de62f9b6b9a2ed2e3a49b0e3d7e4f5c6d1e2b3 /domain:corp.local /createnetonly:C:\Windows\System32\cmd.exe /show /opsec
 ```
 

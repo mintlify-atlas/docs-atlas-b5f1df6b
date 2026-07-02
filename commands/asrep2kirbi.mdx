@@ -1,7 +1,7 @@
 ---
 title: "asrep2kirbi: Convert AS-REP to Kirbi Ticket Format"
 sidebarTitle: "asrep2kirbi"
-description: "Convert a raw AS-REP message and encryption key into a usable .kirbi ticket file for pass-the-ticket or further analysis."
+description: "Convert a raw Kerberos AS-REP message and client key into a usable .kirbi ticket file for pass-the-ticket operations or further offline analysis."
 ---
 
 The `asrep2kirbi` command transforms a raw Kerberos AS-REP message — captured from the wire or obtained via offline tooling — into a `.kirbi` (KRB_CRED) file that Rubeus and Mimikatz can consume. This is useful when you have an AS-REP blob from a network capture or a custom AS-REQ implementation and need to convert it into the standard credential format before injecting it with `ptt` or passing it to other commands. You must supply the client long-term key that was used to encrypt the AS-REP so that Rubeus can decrypt the session key and populate the KRB_CRED structure correctly. The default assumed encryption type is `AES256`; use `/enctype` to override this.

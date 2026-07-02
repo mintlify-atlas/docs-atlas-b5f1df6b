@@ -1,7 +1,7 @@
 ---
-title: "kirbi: Insert Session Key into Kirbi Ticket"
+title: "kirbi: Replace Session Key in an Existing Kirbi Ticket"
 sidebarTitle: "kirbi"
-description: "Replace the DES session key in an existing .kirbi file with a new session key and encryption type, enabling reuse of captured tickets with alternate encryption."
+description: "Replace the session key and encryption type in an existing .kirbi file, enabling reuse of captured tickets in contexts requiring a specific cipher."
 ---
 
 The `kirbi` command modifies the session key embedded in an existing `.kirbi` (KRB_CRED) file. Some ticket-capture scenarios — such as certain delegation abuses or offline decryption workflows — produce a ticket whose session key is encrypted with a weaker or incorrect cipher. By replacing the session key and its associated encryption type, you can make the ticket usable in contexts that require a specific cipher or where the original session key is no longer valid. The modified ticket can be written to a file, printed as base64, or injected directly into a logon session.
@@ -12,12 +12,12 @@ The `kirbi` command modifies the session key embedded in an existing `.kirbi` (K
   A base64-encoded `.kirbi` blob or path to a `.kirbi` file containing the ticket to modify.
 </ParamField>
 
-<ParamField path="/sessionkey" type="string" required>
-  The new session key as a hex string (e.g. `aabbccddeeff...`).
+<ParamField path="/sessionkey" type="string">
+  The new session key as a hex string (e.g. `aabbccddeeff...`). When omitted, the ticket is re-encoded and output unchanged — the session key is not modified.
 </ParamField>
 
-<ParamField path="/sessionetype" type="string" required>
-  The encryption type of the new session key. Accepted values: `DES`, `RC4` (or `NTLM`), `AES128`, `AES256` (or `AES`).
+<ParamField path="/sessionetype" type="string">
+  The encryption type of the new session key. Accepted values: `DES`, `RC4` (or `NTLM`), `AES128`, `AES256` (or `AES`). Defaults to `AES256` when not specified.
 </ParamField>
 
 <ParamField path="/ptt" type="flag">

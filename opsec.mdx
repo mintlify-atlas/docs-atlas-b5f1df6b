@@ -115,11 +115,8 @@ The following Windows Security event IDs are the primary domain controller log s
 
 | Event ID | Trigger | Rubeus Context |
 |---|---|---|
-| **4768** | Kerberos TGT request (AS-REQ) | Fires on every `asktgt` call. RC4 (`0x17`) encryption type in the event indicates a downgrade. |
-| **4769** | Kerberos service ticket request (TGS-REQ) | Fires on `asktgs`, `kerberoast`, and delegation abuse. RC4 encryption type is a primary kerberoasting indicator. |
-| **4770** | Kerberos TGT renewal | Fires on `renew`. Less commonly monitored but useful for detecting long-running harvest operations. |
-| **4771** | Kerberos pre-authentication failure | Fires on each failed AS-REQ. High volumes from a single source indicate password brute-forcing (`brute`) or spraying. |
-| **4776** | NTLM credential validation | Should not normally appear during pure Kerberos operations. If this fires unexpectedly, it may indicate a Kerberos fallback to NTLM due to an operational error. |
+| **4768** | Kerberos TGT request (AS-REQ) | Fires on every `asktgt` call. RC4 (`0x17`) encryption type in the event indicates a downgrade. When `/nopreauth` is used with `kerberoast`, AS-REQs are sent instead of TGS-REQs, generating 4768 events rather than the 4769 events commonly monitored for kerberoasting. |
+| **4769** | Kerberos service ticket request (TGS-REQ) | Fires on `asktgs`, `kerberoast`, and delegation abuse. RC4 encryption type (`0x17`) is the primary kerberoasting indicator monitored by defenders. |
 
 ---
 
@@ -132,7 +129,7 @@ The following Windows Security event IDs are the primary domain controller log s
   |---|---|---|
   | `/opsec` | `asktgt`, `asktgs`, `s4u` | Sends an initial AS-REQ/TGS-REQ without pre-auth first, matching the pattern of genuine Windows clients. Enforces AES256 by default. |
   | `/rc4opsec` | `kerberoast` | Uses the `tgtdeleg` trick and filters out AES-enabled accounts, roasting only RC4-only accounts. Avoids requesting RC4 downgrade tickets for accounts where AES is available (which is a strong signal). |
-  | `/nopac` | `asktgt`, `asktgs` | Requests a ticket without a PAC (Privileged Attribute Certificate). Can reduce ticket size and may bypass some PAC validation checks, but may break authorization in environments that require PAC. |
+  | `/nopac` | `asktgt`, `s4u` | Requests a ticket without a PAC (Privileged Attribute Certificate). Can reduce ticket size and may bypass some PAC validation checks, but may break authorization in environments that require PAC. |
   | `/createnetonly` | `asktgt`, `s4u` | Creates an isolated sacrificial logon session (LOGON_TYPE 9). Prevents stomping on the current session's TGT and isolates ticket injection to a hidden process. |
 
   **Note on `/rc4opsec` and kerberoasting:** Without any flags, `kerberoast` requests tickets for all SPN-bearing accounts at their highest supported encryption. Requesting an RC4 ticket for an account that supports AES is a clear downgrade signal (event 4769 with `0x17` encryption type). The `/rc4opsec` flag avoids this by only targeting accounts that are not AES-enabled — those accounts will always produce RC4 tickets, so there is no downgrade to detect.

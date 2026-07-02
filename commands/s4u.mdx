@@ -1,7 +1,7 @@
 ---
-title: "s4u: S4U Constrained Delegation Abuse"
+title: "s4u: Abuse Constrained Delegation via S4U Extensions"
 sidebarTitle: "s4u"
-description: "Abuse S4U2Self and S4U2Proxy to impersonate arbitrary users for services. Supports opsec mode, cross-domain delegation, Bronze Bit, and RBCD."
+description: "Abuse S4U2Self and S4U2Proxy to impersonate domain users against delegated services. Supports opsec mode, cross-domain delegation, and Bronze Bit attack."
 ---
 
 The Kerberos Service-for-User (S4U) extensions allow a service account to request tickets on behalf of another user. **S4U2Self** lets a service obtain a service ticket to itself for any user, and **S4U2Proxy** lets a service use that ticket as evidence to request a ticket for a backend service — the foundation of constrained delegation. Rubeus abuses this chain to impersonate arbitrary users (including domain administrators) against any service that the compromised account is trusted to delegate to. The `s4u` command accepts either an existing TGT (from disk or base64) or a raw password hash, performs the full S4U2Self → S4U2Proxy chain, and optionally injects the resulting ticket directly into the current logon session.
@@ -55,6 +55,10 @@ Both modes then require `/impersonateuser` (or a pre-existing `/tgs`) and `/msds
 
 <ParamField path="/dc" type="string">
   Domain controller to send Kerberos requests to, e.g. `/dc:DC01.corp.local`.
+</ParamField>
+
+<ParamField path="/impersonatedomain" type="string">
+  Domain of the user being impersonated in the S4U2Self request, e.g. `/impersonatedomain:other.local`. Use when the impersonated user resides in a different domain from the service account.
 </ParamField>
 
 <ParamField path="/targetdomain" type="string">

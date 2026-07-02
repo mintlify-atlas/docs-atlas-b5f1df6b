@@ -1,7 +1,7 @@
 ---
-title: "dump: Extract Raw Kerberos Ticket Data"
+title: "dump: Export Raw Kerberos Ticket Bytes as Base64 Blobs"
 sidebarTitle: "dump"
-description: "Extract and display raw base64-encoded Kerberos ticket data from the current or all logon sessions. Exported tickets can be used with ptt for pass-the-ticket."
+description: "Extract and display raw base64-encoded Kerberos ticket data from the current or all logon sessions. Exported tickets can be reused with ptt."
 ---
 
 `dump` enumerates Kerberos tickets exactly as `klist` does, but instead of displaying parsed metadata it outputs the full `KRB_CRED` bytes for each ticket as a base64-encoded blob. Those blobs can be copied directly into `Rubeus.exe ptt /ticket:...`, saved to disk for later use, or decoded to `.kirbi` files for import into other tools. Without elevation Rubeus dumps only tickets belonging to the current logon session. In an elevated process it calls `LsaEnumerateLogonSessions` and extracts tickets from every session on the system, making it a powerful one-step credential harvesting step after gaining SYSTEM.
@@ -22,10 +22,6 @@ description: "Extract and display raw base64-encoded Kerberos ticket data from t
 
 <ParamField path="/server" type="string">
   Filter output to tickets targeting a specific server hostname (e.g. `fileserver01.corp.local`).
-</ParamField>
-
-<ParamField path="/nowrap" type="flag">
-  Output each base64 blob on a single line without column wrapping. Makes it easier to copy-paste blobs programmatically or pipe them to other tools. No value is required — the presence of the flag enables the behaviour.
 </ParamField>
 
 ## Examples
@@ -54,20 +50,16 @@ Useful after obtaining SYSTEM to harvest credentials from a target account:
 Rubeus.exe dump /user:jdoe /service:krbtgt
 ```
 
-### Dump without base64 line wrapping
+### Dump tickets for a specific logon session
 
-Produce single-line blobs ready for immediate use in `/ticket:` arguments:
+Restrict output to a single session by LUID:
 
 ```cmd
-Rubeus.exe dump /nowrap
+Rubeus.exe dump /luid:0x4f2b1a
 ```
 
 <Tip>
-  Pass `/nowrap` whenever you intend to use the output in a one-liner or script. The default column-wrapped output is human-readable but must be stripped of newlines before being supplied to `/ticket:`.
-</Tip>
-
-<Tip>
-  Use the global `/consoleoutfile:C:\Temp\tickets.txt` argument to redirect all output — including the base64 blobs — to a file in a single command: `Rubeus.exe dump /nowrap /consoleoutfile:C:\Temp\tickets.txt`.
+  Use the global `/consoleoutfile:C:\Temp\tickets.txt` argument to redirect all output — including the base64 blobs — to a file in a single command: `Rubeus.exe dump /consoleoutfile:C:\Temp\tickets.txt`.
 </Tip>
 
 <Warning>

@@ -1,7 +1,7 @@
 ---
-title: "purge: Remove Tickets from Kerberos Session"
+title: "purge: Remove All Tickets from a Kerberos Logon Session"
 sidebarTitle: "purge"
-description: "Purge all Kerberos tickets from the current logon session or a specific LUID. Use to clean up after pass-the-ticket operations."
+description: "Purge all Kerberos tickets from the current logon session or a targeted LUID. Use to clean up injected tickets after pass-the-ticket operations."
 ---
 
 `purge` calls `LsaCallAuthenticationPackage` with a `KerbPurgeTicketCacheMessage` to flush every Kerberos ticket from the target logon session. This is most commonly used to clean up injected tickets after a pass-the-ticket operation so that the session returns to its natural state, or to force a fresh ticket acquisition from the KDC. Without `/luid` the command targets only your own current session. Specifying a foreign LUID lets you wipe another user's session cache, which requires elevated privileges.

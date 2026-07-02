@@ -1,7 +1,7 @@
 ---
-title: "asreproast: AS-REP Roasting Without Pre-auth"
+title: "asreproast: Roast Accounts Without Kerberos Pre-auth"
 sidebarTitle: "asreproast"
-description: "Request AS-REP responses for accounts with Kerberos pre-authentication disabled, then crack the encrypted portion offline using Hashcat or John the Ripper."
+description: "Request AS-REP responses for accounts with Kerberos pre-authentication disabled. Crack the encrypted portion offline with Hashcat or John the Ripper."
 ---
 
 AS-REP roasting targets Active Directory accounts that have the `DONT_REQ_PREAUTH` flag set in their `userAccountControl` attribute. Because the KDC returns an AS-REP without verifying the caller's identity first, anyone on the network can request one and receive a response whose encrypted portion is derived from the account's password. Rubeus enumerates vulnerable accounts via LDAP and issues AS-REQs for each, outputting the resulting hashes in Hashcat or John the Ripper format for offline cracking — no elevated privileges required.
@@ -34,6 +34,10 @@ AS-REP roasting targets Active Directory accounts that have the `DONT_REQ_PREAUT
 
 <ParamField path="/credpassword" type="string">
   Password for the alternate credential user specified with `/creduser`, e.g. `/credpassword:P@ssw0rd`. Both flags must be supplied together.
+</ParamField>
+
+<ParamField path="/ldapfilter" type="string">
+  Append a custom LDAP filter to the base enumeration query, e.g. `/ldapfilter:'admincount=1'`. The filter is ANDed with the default pre-auth enumeration filter, allowing precise targeting of a subset of accounts.
 </ParamField>
 
 <ParamField path="/des" type="boolean">

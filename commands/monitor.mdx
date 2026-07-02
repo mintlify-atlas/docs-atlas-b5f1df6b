@@ -1,19 +1,19 @@
 ---
-title: "monitor: Watch for New Kerberos TGTs Continuously"
+title: "monitor: Poll for and Capture New Kerberos TGTs Live"
 sidebarTitle: "monitor"
-description: "Poll the logon session cache every N seconds and display new TGTs as they appear. Useful for capturing tickets from interactive logins and service account renewals."
+description: "Poll the logon session cache at a set interval and print new TGTs as they appear. Captures tickets from logins and service account authentications."
 ---
 
-`monitor` runs a continuous polling loop that calls `LsaEnumerateLogonSessions` every `/interval` seconds and compares the current TGT set against the previous snapshot. Whenever a new TGT appears — because a user logs in, a service account authenticates, or a scheduled task runs — Rubeus immediately prints the base64-encoded ticket to the console. This makes it invaluable on compromised systems where you want to capture credentials as they flow through, without having to repeatedly run `dump` by hand. The loop runs indefinitely until interrupted unless `/runfor` is specified. Requires an elevated process to see sessions belonging to other users.
+`monitor` runs a continuous polling loop that calls `LsaEnumerateLogonSessions` every `/monitorinterval` seconds and compares the current TGT set against the previous snapshot. Whenever a new TGT appears — because a user logs in, a service account authenticates, or a scheduled task runs — Rubeus immediately prints the base64-encoded ticket to the console. This makes it invaluable on compromised systems where you want to capture credentials as they flow through, without having to repeatedly run `dump` by hand. The loop runs indefinitely until interrupted unless `/runfor` is specified. Requires an elevated process to see sessions belonging to other users.
 
 ## Flags
 
-<ParamField path="/interval" type="integer">
-  How often (in seconds) to poll the logon session cache for new TGTs. Defaults to `60` seconds. Aliases: `/monitorinterval` (accepted for compatibility with the `harvest` syntax).
+<ParamField path="/monitorinterval" type="integer">
+  How often (in seconds) to poll the logon session cache for new TGTs. Defaults to `60` seconds. The flag `/interval` is also accepted and behaves identically.
 </ParamField>
 
-<ParamField path="/targetuser" type="string">
-  Only report new TGTs belonging to the specified username. Aliases: `/filteruser` (both are accepted). When omitted, all new TGTs are reported.
+<ParamField path="/filteruser" type="string">
+  Only report new TGTs belonging to the specified username. The flag `/targetuser` is also accepted and behaves identically. When omitted, all new TGTs are reported.
 </ParamField>
 
 <ParamField path="/nowrap" type="flag">
@@ -43,7 +43,7 @@ Rubeus.exe monitor
 Reduce the interval for a more responsive capture window:
 
 ```cmd
-Rubeus.exe monitor /interval:30
+Rubeus.exe monitor /monitorinterval:30
 ```
 
 ### Monitor for a specific target user
@@ -51,7 +51,7 @@ Rubeus.exe monitor /interval:30
 Only display tickets for a named account — useful when waiting for a specific service account to authenticate:
 
 ```cmd
-Rubeus.exe monitor /interval:30 /targetuser:svc_backup
+Rubeus.exe monitor /monitorinterval:30 /filteruser:svc_backup
 ```
 
 ### Run for a limited time and exit
@@ -59,7 +59,7 @@ Rubeus.exe monitor /interval:30 /targetuser:svc_backup
 Capture for 10 minutes then stop automatically:
 
 ```cmd
-Rubeus.exe monitor /interval:15 /runfor:600
+Rubeus.exe monitor /monitorinterval:15 /runfor:600
 ```
 
 <Note>

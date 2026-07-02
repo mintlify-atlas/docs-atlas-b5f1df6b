@@ -33,7 +33,11 @@ A diamond ticket starts life as a legitimate TGT obtained from the KDC — using
 </ParamField>
 
 <ParamField path="/rc4" type="HASH">
-  RC4/NTLM key for the AS-REQ.
+  RC4/NTLM key for the AS-REQ. Alias: `/ntlm`.
+</ParamField>
+
+<ParamField path="/ntlm" type="HASH">
+  Alias for `/rc4`. RC4/NTLM key for the AS-REQ.
 </ParamField>
 
 <ParamField path="/aes128" type="HASH">
@@ -42,6 +46,10 @@ A diamond ticket starts life as a legitimate TGT obtained from the KDC — using
 
 <ParamField path="/aes256" type="HASH">
   AES-256 key for the AS-REQ.
+</ParamField>
+
+<ParamField path="/enctype" type="DES|RC4|AES128|AES256">
+  Explicitly specify the encryption type for the AS-REQ when using `/password`. Accepts `DES`, `RC4`, `NTLM`, `AES128`, `AES256`, or `AES`.
 </ParamField>
 
 ### Certificate Mode
@@ -54,6 +62,12 @@ A diamond ticket starts life as a legitimate TGT obtained from the KDC — using
 
 <ParamField path="/tgtdeleg" type="flag">
   Obtain the base TGT using `tgtdeleg` (Kerberos GSS-API fake delegation) without supplying any credentials. The current user's session key is used; no elevated privileges are required to obtain the ticket.
+</ParamField>
+
+### SAM Spoofing
+
+<ParamField path="/oldsam" type="USERNAME">
+  When using `/password` with a computer account whose `sAMAccountName` was previously spoofed (CVE-2021-42278), supply the old `sAMAccountName` here so that the correct Kerberos AES salt is computed.
 </ParamField>
 
 ### PAC Re-signing
@@ -112,10 +126,6 @@ A diamond ticket starts life as a legitimate TGT obtained from the KDC — using
 
 <ParamField path="/ptt" type="flag">
   Inject the forged ticket into the current (or `/luid`-targeted) logon session via LSASS (pass-the-ticket).
-</ParamField>
-
-<ParamField path="/nowrap" type="flag">
-  Prevent base64 ticket output from being column-wrapped at 80 characters.
 </ParamField>
 
 ## Usage Examples

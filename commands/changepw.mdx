@@ -1,7 +1,7 @@
 ---
-title: "changepw: Change Account Password via Kerberos"
+title: "changepw: Reset an Active Directory Password via TGT"
 sidebarTitle: "changepw"
-description: "Reset a user's Active Directory password using a supplied TGT via the Kerberos set/change password protocol (Kpasswd / AoratoPw). Does not require LDAP privileges."
+description: "Reset a user's Active Directory password using a TGT via the Kerberos change-password protocol (Kpasswd / AoratoPw). No LDAP write privileges required."
 ---
 
 The `changepw` command implements the Kerberos password-change protocol described in RFC 3244 (commonly called AoratoPw or Kpasswd). It uses a valid TGT to obtain a short-lived `kadmin/changepw` service ticket from the KDC and then submits the new password over an authenticated, encrypted channel to the domain controller on UDP/TCP port 464. Because the operation is handled entirely through Kerberos, it requires no LDAP write access and does not trigger the standard LDAP password-reset audit trail.

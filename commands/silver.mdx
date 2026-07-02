@@ -25,7 +25,11 @@ A silver ticket is a forged Kerberos service ticket (TGS) encrypted and signed w
 </ParamField>
 
 <ParamField path="/rc4" type="HASH">
-  RC4/NTLM key for the service account.
+  RC4/NTLM key for the service account. Alias: `/ntlm`.
+</ParamField>
+
+<ParamField path="/ntlm" type="HASH">
+  Alias for `/rc4`. RC4/NTLM key for the service account.
 </ParamField>
 
 <ParamField path="/aes128" type="HASH">
@@ -34,6 +38,10 @@ A silver ticket is a forged Kerberos service ticket (TGS) encrypted and signed w
 
 <ParamField path="/aes256" type="HASH">
   AES-256 key for the service account.
+</ParamField>
+
+<ParamField path="/enctype" type="DES|RC4|AES128|AES256">
+  Explicitly specify the encryption type. Accepts `DES`, `RC4`, `NTLM`, `AES128`, `AES256`, or `AES`.
 </ParamField>
 
 ### Identity (required)
@@ -50,6 +58,14 @@ A silver ticket is a forged Kerberos service ticket (TGS) encrypted and signed w
 
 <ParamField path="/ldap" type="flag">
   Query Active Directory over LDAPS (falling back to LDAP) to automatically populate all PAC fields for the specified user, including real group memberships, SID, display name, and password policy timestamps.
+</ParamField>
+
+<ParamField path="/creduser" type="DOMAIN\USERNAME">
+  Alternate credential username (in `domain.com\user` format) for the LDAP query. Must be paired with `/credpassword`.
+</ParamField>
+
+<ParamField path="/credpassword" type="PASSWORD">
+  Password for the alternate LDAP credential specified by `/creduser`.
 </ParamField>
 
 ### Domain and DC
@@ -102,6 +118,10 @@ A silver ticket is a forged Kerberos service ticket (TGS) encrypted and signed w
 
 ### PAC Options
 
+<ParamField path="/newpac" type="flag">
+  Force inclusion of the new PAC format buffers (`Attributes` and `Requestor` sections). By default for silver tickets these are omitted unless this flag is passed.
+</ParamField>
+
 <ParamField path="/nofullpacsig" type="flag">
   Exclude the `FullPacChecksum` buffer from the forged ticket. Necessary when targeting services on Windows versions that have not yet enforced the full PAC signature requirement (pre-KB5020805 behaviour).
 </ParamField>
@@ -111,7 +131,7 @@ A silver ticket is a forged Kerberos service ticket (TGS) encrypted and signed w
 </ParamField>
 
 <ParamField path="/authdata" type="flag">
-  Append `ADRestrictionEntry` and `ADKerbLocal` authorization-data sections to the ticket, matching the structure of tickets issued by a real KDC with compound identity.
+  Append authorization-data sections to the ticket, matching the structure of tickets issued by a real KDC with compound identity.
 </ParamField>
 
 ### PAC Identity Fields
@@ -154,6 +174,50 @@ A silver ticket is a forged Kerberos service ticket (TGS) encrypted and signed w
 
 <ParamField path="/badpwdcount" type="INTEGER">
   Bad-password count in the PAC.
+</ParamField>
+
+### PAC Logon and Password Timestamps
+
+<ParamField path="/lastlogon" type="LOGON_TIMESTAMP">
+  Last logon time written to the PAC `LogonTime` field. Accepts a local-time string (e.g. `"01/01/2024 08:00:00"`).
+</ParamField>
+
+<ParamField path="/logofftime" type="LOGOFF_TIMESTAMP">
+  Logoff time written to the PAC `LogoffTime` field. Accepts a local-time string.
+</ParamField>
+
+<ParamField path="/pwdlastset" type="PASSWORD_CHANGE_TIMESTAMP">
+  Password last set time written to the PAC `PasswordLastSet` field. Accepts a local-time string.
+</ParamField>
+
+<ParamField path="/maxpassage" type="DAYS">
+  Maximum password age in days, used to compute the PAC `PasswordMustChange` field relative to `/pwdlastset`.
+</ParamField>
+
+<ParamField path="/minpassage" type="DAYS">
+  Minimum password age in days, used to compute the PAC `PasswordCanChange` field relative to `/pwdlastset`.
+</ParamField>
+
+<ParamField path="/logoncount" type="INTEGER">
+  Logon count written to the PAC `LogonCount` field.
+</ParamField>
+
+### PAC Profile Fields
+
+<ParamField path="/homedir" type="HOMEDIR">
+  Home directory path written to the PAC `HomeDirectory` field.
+</ParamField>
+
+<ParamField path="/homedrive" type="HOMEDRIVE">
+  Home drive letter written to the PAC `HomeDirectoryDrive` field (e.g. `H:`).
+</ParamField>
+
+<ParamField path="/profilepath" type="PROFILE_PATH">
+  Profile path written to the PAC `ProfilePath` field.
+</ParamField>
+
+<ParamField path="/scriptpath" type="LOGON_SCRIPT_PATH">
+  Logon script path written to the PAC `LogonScript` field.
 </ParamField>
 
 ### Timestamps
@@ -204,8 +268,8 @@ A silver ticket is a forged Kerberos service ticket (TGS) encrypted and signed w
 Rubeus.exe silver /aes256:3B8A2F1C7D9E4B0A6C5D8F2E1A3B7C9D0E4F6A8B2C1D3E5F7A9B0C2D4E6F8A0B /user:jdoe /service:cifs/fileserver.corp.example.com /ldap /ptt
 ```
 
-```cmd Forge with KRBTGT key for KDC checksum bypass
-Rubeus.exe silver /aes256:3B8A2F1C7D9E4B0A6C5D8F2E1A3B7C9D0E4F6A8B2C1D3E5F7A9B0C2D4E6F8A0B /user:jdoe /service:cifs/fileserver.corp.example.com /ldap /krbkey:9E1A3A96E2E1B53A31393AE3F45A5B5F7AC01A5D4B93E9A8F3B2C6D8E7F0A2B4 /krbenctype:aes256 /ptt
+```cmd Forge with KRBTGT key for KDC checksum
+Rubeus.exe silver /aes256:3B8A2F1C7D9E4B0A6C5D8F2E1A3B7C9D0E4F6A8B2C1D3E5F7A9B0C2D4E6F8A0B /user:jdoe /service:cifs/fileserver.corp.example.com /ldap /krbkey:9E1A3A96E2E1B53A31393AE3F45A5B5F7AC01A5D4B93E9A8F3B2C6D8E7F0A2B4 /krbenctype:AES256 /ptt
 ```
 
 ```cmd Forge with custom cname and crealm (cross-realm)

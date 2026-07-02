@@ -36,15 +36,15 @@ The `renew` command sends a TGS-REQ with the `renew` flag set, asking the KDC to
 
 <CodeGroup>
 
-```powershell Renew a TGT once from a kirbi file
+```cmd Renew a TGT once from a kirbi file
 Rubeus.exe renew /ticket:jdoe.kirbi /outfile:jdoe_renewed.kirbi /nowrap
 ```
 
-```powershell Renew a TGT and inject the result into the current session
+```cmd Renew a TGT and inject the result into the current session
 Rubeus.exe renew /ticket:doIFuj[...]== /ptt
 ```
 
-```powershell Auto-renew a TGT until the renew-till limit is reached
+```cmd Auto-renew a TGT until the renew-till limit is reached
 Rubeus.exe renew /ticket:jdoe.kirbi /autorenew
 ```
 

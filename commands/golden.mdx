@@ -21,7 +21,11 @@ A golden ticket is a forged Kerberos TGT signed with the KRBTGT account's secret
 </ParamField>
 
 <ParamField path="/rc4" type="HASH">
-  RC4/NTLM key for the KRBTGT account.
+  RC4/NTLM key for the KRBTGT account. Alias: `/ntlm`.
+</ParamField>
+
+<ParamField path="/ntlm" type="HASH">
+  Alias for `/rc4`. RC4/NTLM key for the KRBTGT account.
 </ParamField>
 
 <ParamField path="/aes128" type="HASH">
@@ -30,6 +34,10 @@ A golden ticket is a forged Kerberos TGT signed with the KRBTGT account's secret
 
 <ParamField path="/aes256" type="HASH">
   AES-256 key for the KRBTGT account. Preferred for operational use.
+</ParamField>
+
+<ParamField path="/enctype" type="DES|RC4|AES128|AES256">
+  Explicitly specify the encryption type when the key is provided via another flag. Accepts `DES`, `RC4`, `NTLM`, `AES128`, `AES256`, or `AES`.
 </ParamField>
 
 ### Identity (required)
@@ -42,6 +50,14 @@ A golden ticket is a forged Kerberos TGT signed with the KRBTGT account's secret
 
 <ParamField path="/ldap" type="flag">
   Query Active Directory over LDAPS (falling back to LDAP) to automatically populate all PAC fields for the specified user. Requires `/user` and resolves the domain from the current session if `/domain` is not provided.
+</ParamField>
+
+<ParamField path="/creduser" type="DOMAIN\USERNAME">
+  Alternate credential username (in `domain.com\user` format) for the LDAP query. Must be paired with `/credpassword`.
+</ParamField>
+
+<ParamField path="/credpassword" type="PASSWORD">
+  Password for the alternate LDAP credential specified by `/creduser`.
 </ParamField>
 
 ### Domain and DC
@@ -65,7 +81,7 @@ A golden ticket is a forged Kerberos TGT signed with the KRBTGT account's secret
 ### PAC Identity Fields
 
 <ParamField path="/displayname" type="PAC_FULL_NAME">
-  Full display name written to the `FullName` (PAC `EffectiveName`) field.
+  Full display name written to the PAC `FullName` field. Note: the source uses the key `/displayname` (not `/dispalyname`).
 </ParamField>
 
 <ParamField path="/id" type="USER_ID">
@@ -92,6 +108,54 @@ A golden ticket is a forged Kerberos TGT signed with the KRBTGT account's secret
   Comma-separated resource group RIDs within the domain identified by `/resourcegroupsid`.
 </ParamField>
 
+### PAC Logon and Password Timestamps
+
+<ParamField path="/lastlogon" type="LOGON_TIMESTAMP">
+  Last logon time written to the PAC `LogonTime` field. Accepts a local-time string (e.g. `"01/01/2024 08:00:00"`).
+</ParamField>
+
+<ParamField path="/logofftime" type="LOGOFF_TIMESTAMP">
+  Logoff time written to the PAC `LogoffTime` field. Accepts a local-time string.
+</ParamField>
+
+<ParamField path="/pwdlastset" type="PASSWORD_CHANGE_TIMESTAMP">
+  Password last set time written to the PAC `PasswordLastSet` field. Accepts a local-time string.
+</ParamField>
+
+<ParamField path="/maxpassage" type="DAYS">
+  Maximum password age in days, used to compute the PAC `PasswordMustChange` field relative to `/pwdlastset`.
+</ParamField>
+
+<ParamField path="/minpassage" type="DAYS">
+  Minimum password age in days, used to compute the PAC `PasswordCanChange` field relative to `/pwdlastset`.
+</ParamField>
+
+<ParamField path="/logoncount" type="INTEGER">
+  Logon count written to the PAC `LogonCount` field.
+</ParamField>
+
+<ParamField path="/badpwdcount" type="INTEGER">
+  Bad-password count written to the PAC `BadPasswordCount` field.
+</ParamField>
+
+### PAC Profile Fields
+
+<ParamField path="/homedir" type="HOMEDIR">
+  Home directory path written to the PAC `HomeDirectory` field.
+</ParamField>
+
+<ParamField path="/homedrive" type="HOMEDRIVE">
+  Home drive letter written to the PAC `HomeDirectoryDrive` field (e.g. `H:`).
+</ParamField>
+
+<ParamField path="/profilepath" type="PROFILE_PATH">
+  Profile path written to the PAC `ProfilePath` field.
+</ParamField>
+
+<ParamField path="/scriptpath" type="LOGON_SCRIPT_PATH">
+  Logon script path written to the PAC `LogonScript` field.
+</ParamField>
+
 ### PAC Behavioural Fields
 
 <ParamField path="/uac" type="UAC_FLAGS">
@@ -100,10 +164,6 @@ A golden ticket is a forged Kerberos TGT signed with the KRBTGT account's secret
 
 <ParamField path="/flags" type="TICKET_FLAGS">
   Comma-separated Kerberos ticket flags. Defaults to `forwardable,renewable,pre_authent,initial`.
-</ParamField>
-
-<ParamField path="/badpwdcount" type="INTEGER">
-  Bad-password count written to the PAC `BadPasswordCount` field.
 </ParamField>
 
 ### Timestamps
@@ -180,6 +240,10 @@ Rubeus.exe golden /aes256:9E1A3A96E2E1B53A31393AE3F45A5B5F7AC01A5D4B93E9A8F3B2C6
 
 ```cmd Forge with extra SIDs for cross-domain access
 Rubeus.exe golden /aes256:9E1A3A96E2E1B53A31393AE3F45A5B5F7AC01A5D4B93E9A8F3B2C6D8E7F0A2B4 /user:jdoe /ldap /sids:S-1-5-21-9876543210-111222333-4455667788-519 /printcmd
+```
+
+```cmd Forge with LDAP and alternate credentials
+Rubeus.exe golden /aes256:9E1A3A96E2E1B53A31393AE3F45A5B5F7AC01A5D4B93E9A8F3B2C6D8E7F0A2B4 /user:jdoe /ldap /creduser:corp.example.com\svcquery /credpassword:P@ssw0rd /ptt
 ```
 
 </CodeGroup>

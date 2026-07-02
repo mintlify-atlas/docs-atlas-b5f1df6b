@@ -1,7 +1,7 @@
 ---
 title: "preauthscan: Find Accounts Without Pre-Auth Required"
 sidebarTitle: "preauthscan"
-description: "Scan Active Directory for accounts with Kerberos pre-authentication disabled, without requiring LDAP access. Uses AS-REQ error responses to identify vulnerable accounts."
+description: "Probe a KDC to find accounts with Kerberos pre-auth disabled. No LDAP access needed — uses AS-REQ error responses to identify AS-REP-roastable accounts."
 ---
 
 The `preauthscan` command identifies Active Directory accounts that have the "Do not require Kerberos preauthentication" flag set (`DONT_REQUIRE_PREAUTH`). Rather than querying LDAP — which requires domain credentials — it probes the KDC directly by sending an AS-REQ without pre-authentication data for each username in the supplied list. If the KDC returns an `AS-REP` (rather than a `KDC_ERR_PREAUTH_REQUIRED` error), the account does not require pre-authentication and is eligible for an AS-REP roasting attack. This makes `preauthscan` effective from an unauthenticated or low-privilege position.

@@ -61,7 +61,7 @@ The `asktgs` command exchanges an existing Ticket Granting Ticket (TGT) for one 
 </ParamField>
 
 <ParamField path="/servicekey" type="string">
-  A password hash for the target service account. When supplied, Rubeus decrypts the returned service ticket inline and prints the ticket contents to console. Also triggers printing of forge-ready command arguments when used with `/u2u`.
+  A password hash for the target service account. When supplied, Rubeus decrypts the returned service ticket inline and prints the ticket contents to console. Also triggers printing of forge-ready command arguments when used with `/u2u` or `/printargs`.
 </ParamField>
 
 <ParamField path="/asrepkey" type="string">
@@ -80,27 +80,39 @@ The `asktgs` command exchanges an existing Ticket Granting Ticket (TGT) for one 
   Request a delegated Managed Service Account (dMSA) ticket. Combine with `/opsec`, `/targetuser:DMSA_ACCOUNT$`, and a `krbtgt` SPN. Requires a Windows Server 2025 domain controller.
 </ParamField>
 
+<ParamField path="/luid" type="string">
+  Target a specific Logon Session (LUID) when retrieving the TGT from an existing session rather than supplying one via `/ticket`. Example: `/luid:0x4b3c2`.
+</ParamField>
+
+<ParamField path="/servicetype" type="string">
+  Override the name type used for the service principal in the TGS-REQ. Defaults to `srv_inst`. Accepts any Kerberos name type string (e.g. `srv_hst`, `principal`).
+</ParamField>
+
+<ParamField path="/printargs" type="boolean">
+  Print the forge-ready command-line arguments derived from the decrypted service ticket. Only active when `/u2u` is set or `/servicekey` is supplied, as those are the conditions under which Rubeus has access to the ticket's plaintext contents.
+</ParamField>
+
 ## Usage Examples
 
 <CodeGroup>
 
-```powershell Request a service ticket from a base64 TGT
+```cmd Request a service ticket from a base64 TGT
 Rubeus.exe asktgs /ticket:doIFuj[...]== /service:cifs/fileserver.corp.local /ptt
 ```
 
-```powershell Request multiple SPNs in a single call
+```cmd Request multiple SPNs in a single call
 Rubeus.exe asktgs /ticket:jdoe.kirbi /service:http/web.corp.local,ldap/dc01.corp.local /enctype:AES256 /outfile:services.kirbi /nowrap
 ```
 
-```powershell Key List Request against a RODC
+```cmd Key List Request against a RODC
 Rubeus.exe asktgs /keyList /service:krbtgt/rodc01.corp.local /ticket:rodc_tgt.kirbi /enctype:AES256 /nowrap
 ```
 
-```powershell Request a delegated Managed Service Account ticket (dMSA)
+```cmd Request a delegated Managed Service Account ticket (dMSA)
 Rubeus.exe asktgs /dmsa /opsec /service:krbtgt/corp.local /targetuser:svc-dmsa$ /ticket:jdoe.kirbi /dc:dc2025.corp.local /ptt
 ```
 
-```powershell User-to-User (U2U) service ticket request
+```cmd User-to-User (U2U) service ticket request
 Rubeus.exe asktgs /u2u /ticket:jdoe.kirbi /tgs:target_user.kirbi /service:host/workstation.corp.local /nowrap
 ```
 

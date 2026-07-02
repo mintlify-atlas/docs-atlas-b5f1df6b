@@ -1,7 +1,7 @@
 ---
-title: "hash: Compute Kerberos Encryption Key Hashes"
+title: "hash: Derive All Kerberos Password Encryption Hashes"
 sidebarTitle: "hash"
-description: "Calculate rc4_hmac, aes128_cts_hmac_sha1, aes256_cts_hmac_sha1, and des_cbc_md5 hashes from a plaintext password for use in Kerberos ticket operations."
+description: "Compute rc4_hmac, aes128_cts_hmac_sha1, aes256_cts_hmac_sha1, and des_cbc_md5 hashes from a plaintext password for use in Kerberos ticket operations."
 ---
 
 The `hash` command derives all four Kerberos key types from a plaintext password in a single operation. Supply `/user` and `/domain` to produce correct AES keys, since the AES key derivation standard (RFC 3962) salts the PBKDF2 function with the string `DOMAIN.COMusername` — omitting them yields unsalted AES keys that will not match what Active Directory stores.

@@ -1,7 +1,7 @@
 ---
-title: "harvest: Monitor and Auto-Renew Kerberos TGTs"
+title: "harvest: Continuously Harvest and Auto-Renew Kerberos TGTs"
 sidebarTitle: "harvest"
-description: "Continuously monitor for new TGTs, auto-renew them before expiry, and periodically display the working ticket cache. Combines monitor and renew into a single long-running operation."
+description: "Continuously monitor for new TGTs, auto-renew them before expiry, and display the working ticket cache on a schedule. Long-running credential harvester."
 ---
 
 `harvest` extends `monitor` with two additional behaviours: it maintains an internal working set of all captured TGTs and automatically renews each one before it expires, and it periodically re-prints the full working cache so the operator can see the current state at a glance. The result is a long-running, self-maintaining credential harvester that keeps tickets alive for as long as they can be renewed (up to their `renew-till` limit, typically seven days from issuance). Like `monitor`, `harvest` requires elevation to see sessions belonging to other users, and it accepts the same `/registry` option to persist tickets across operator sessions.
@@ -9,15 +9,19 @@ description: "Continuously monitor for new TGTs, auto-renew them before expiry, 
 ## Flags
 
 <ParamField path="/monitorinterval" type="integer">
-  How often (in seconds) to poll the logon session cache for new TGTs. Defaults to `60` seconds. When `/interval` is supplied it sets both `/monitorinterval` and `/displayinterval` simultaneously.
+  How often (in seconds) to poll the logon session cache for new TGTs. Defaults to `60` seconds.
 </ParamField>
 
 <ParamField path="/displayinterval" type="integer">
   How often (in seconds) to print the full working TGT cache to the console. Defaults to `1200` seconds (20 minutes). Set lower for more frequent status updates.
 </ParamField>
 
-<ParamField path="/targetuser" type="string">
-  Only harvest TGTs belonging to the specified username. Aliases: `/filteruser` (both are accepted). When omitted all new TGTs are harvested.
+<ParamField path="/interval" type="integer">
+  Convenience flag that sets both `/monitorinterval` and `/displayinterval` to the same value in a single argument. If `/monitorinterval` or `/displayinterval` are also supplied they override this value for their respective interval.
+</ParamField>
+
+<ParamField path="/filteruser" type="string">
+  Only harvest TGTs belonging to the specified username. The flag `/targetuser` is also accepted and behaves identically. When omitted all new TGTs are harvested.
 </ParamField>
 
 <ParamField path="/nowrap" type="flag">
@@ -50,12 +54,20 @@ Poll every 30 seconds and refresh the cache display every 5 minutes:
 Rubeus.exe harvest /monitorinterval:30 /displayinterval:300
 ```
 
+### Set both intervals at once
+
+Use `/interval` to apply the same value to both the monitor and display intervals:
+
+```cmd
+Rubeus.exe harvest /interval:60
+```
+
 ### Harvest tickets for a specific user only
 
 Limit harvesting to a named service account:
 
 ```cmd
-Rubeus.exe harvest /monitorinterval:30 /targetuser:svc_sql
+Rubeus.exe harvest /monitorinterval:30 /filteruser:svc_sql
 ```
 
 ### Run for a limited duration
